@@ -1,5 +1,59 @@
-"""Describe one student's trip request.
+"""Describe one student's request to get home after a night out."""
 
-Start with the information needed to propose a match, such as origin,
-destination, time window, and transport preferences.
-"""
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class Coordinates:
+    """Store a point as latitude and longitude in WGS 84 decimal degrees."""
+
+    # Latitude measures north or south. Longitude measures east or west.
+    latitude: float
+    longitude: float
+
+    # Validate the latitude and longitude when a point is created.
+    def __post_init__(self) -> None:
+        """Check that both coordinates are within their geographic bounds."""
+        if not -90 <= self.latitude <= 90:
+            raise ValueError("Latitude must be between -90 and 90 degrees.")
+        if not -180 <= self.longitude <= 180:
+            raise ValueError("Longitude must be between -180 and 180 degrees.")
+
+
+@dataclass(frozen=True)
+class TripRequest:
+    """Store the information needed to evaluate a proposed shared trip."""
+
+    # A stable identifier lets the matcher recognize the same student in two groups.
+    student_id: str
+
+    # Origin is the departure point. Destination is where the student wants to go.
+    origin: Coordinates
+    destination: Coordinates
+
+    # Include the calendar date so a departure window can span midnight.
+    earliest_departure: datetime
+    latest_departure: datetime
+
+    # Each listed mode is acceptable. An unlisted mode cannot be proposed.
+    acceptable_modes: tuple[str, ...]
+
+    # The student's share must be at or below this ceiling. €15 is 1500 cents.
+    # None means taxi is not among the acceptable modes.
+    max_taxi_share_cents: int | None
+
+    # Validate the time window and taxi budget when a request is created.
+    def __post_init__(self) -> None:
+        """Reject invalid departure windows and inconsistent taxi budgets."""
+        if self.latest_departure < self.earliest_departure:
+            raise ValueError("Latest departure must be at or after earliest departure.")
+
+        accepts_taxi = "taxi" in self.acceptable_modes
+        if accepts_taxi != (self.max_taxi_share_cents is not None):
+            raise ValueError("Provide a taxi budget exactly when taxi is acceptable.")
+
+        if self.max_taxi_share_cents is not None and (
+            type(self.max_taxi_share_cents) is not int or self.max_taxi_share_cents < 0
+        ):
+            raise ValueError("Taxi budget must be a nonnegative integer in cents.")
