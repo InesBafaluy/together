@@ -1,0 +1,10 @@
+# Python creates these cache files automatically.
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# A virtual environment contains your local dependency installations.
+.venv/
+
+# Keep real survey exports in this local folder.
+data/private/
