@@ -2,15 +2,15 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import combinations
+from math import asin, ceil, cos, isfinite, radians, sin, sqrt
 
 from .feasibility import (
-    shared_departure_window,
     shared_transport_modes,
     taxi_shares_fit_budgets,
 )
-from .users import TripRequest
+from .users import Coordinates, TripRequest
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,21 @@ class CandidatePair:
     transport_mode: str
     # Taxi shares follow student_ids in the same order. None means no priced split.
     taxi_shares_cents: tuple[int, int] | None = None
+    pickup: Coordinates | None = None
+    # Walking times follow student_ids in the same order.
+    pickup_walk_seconds: tuple[int, int] = (0, 0)
+
+
+# Estimate straight-line distance along the Earth's surface, in metres.
+def distance_metres(first: Coordinates, second: Coordinates) -> float:
+    first_lat = radians(first.latitude)
+    second_lat = radians(second.latitude)
+    longitude_gap = radians(second.longitude - first.longitude)
+    haversine = (
+        sin((second_lat - first_lat) / 2) ** 2
+        + cos(first_lat) * cos(second_lat) * sin(longitude_gap / 2) ** 2
+    )
+    return 2 * 6_371_000 * asin(sqrt(min(1.0, haversine)))
 
 
 # Generate one preliminary candidate per pair and common transport mode.
@@ -29,12 +44,16 @@ def generate_candidate_pairs(
     requests: Sequence[TripRequest],
     *,
     taxi_fares_cents: Mapping[frozenset[str], int] | None = None,
+    pickup_radius_m: float = 500,
 ) -> list[CandidatePair]:
     """Build options for one request per student, checking taxi quotes if supplied.
 
     With a fare mapping, taxi pairs need a quote and an affordable split.
     With no fare mapping, taxi pairs remain preliminary.
+    This version requires a shared destination and estimates pickup walks at 1.25 m/s.
     """
+    if not isfinite(pickup_radius_m) or pickup_radius_m < 0:
+        raise ValueError("Pickup radius must be finite and nonnegative.")
     if len({request.student_id for request in requests}) != len(requests):
         raise ValueError("Provide at most one request per student.")
 
@@ -42,14 +61,43 @@ def generate_candidate_pairs(
 
     # combinations gives us A+B once, without also giving us B+A.
     for first, second in combinations(requests, 2):
-        pair = (first, second)
-        window = shared_departure_window(pair)
-        if window is None:
+        if first.destination != second.destination:
+            continue
+        if distance_metres(first.origin, second.origin) > pickup_radius_m:
+            continue
+
+        # Use the midpoint of the coordinates as a provisional meeting point.
+        # Use the shorter longitude gap so the midpoint also works across ±180°.
+        pickup = first.origin
+        if first.origin != second.origin:
+            longitude_gap = (second.origin.longitude - first.origin.longitude + 180) % 360 - 180
+            pickup = Coordinates(
+                (first.origin.latitude + second.origin.latitude) / 2,
+                (first.origin.longitude + longitude_gap / 2 + 180) % 360 - 180,
+            )
+
+        first_walk = distance_metres(first.origin, pickup)
+        second_walk = distance_metres(second.origin, pickup)
+        if (
+            first.max_pickup_walk_m is not None and first_walk > first.max_pickup_walk_m
+        ) or (
+            second.max_pickup_walk_m is not None and second_walk > second.max_pickup_walk_m
+        ):
+            continue
+
+        # Both students must reach the pickup before the first departure deadline.
+        first_seconds, second_seconds = ceil(first_walk / 1.25), ceil(second_walk / 1.25)
+        earliest = max(
+            first.earliest_departure + timedelta(seconds=first_seconds),
+            second.earliest_departure + timedelta(seconds=second_seconds),
+        )
+        latest = min(first.latest_departure, second.latest_departure)
+        if earliest > latest:
             continue
 
         student_ids = (first.student_id, second.student_id)
         # Sort the set so the same inputs always produce the same option order.
-        for mode in sorted(shared_transport_modes(pair)):
+        for mode in sorted(shared_transport_modes((first, second))):
             taxi_shares = None
             if mode == "taxi" and taxi_fares_cents is not None:
                 # A fare is for the pair, regardless of their order in requests.
@@ -61,7 +109,12 @@ def generate_candidate_pairs(
                     continue
                 taxi_shares = (split[first.student_id], split[second.student_id])
 
-            candidates.append(CandidatePair(student_ids, window, mode, taxi_shares))
+            candidates.append(
+                CandidatePair(
+                    student_ids, (earliest, latest), mode, taxi_shares, pickup,
+                    (first_seconds, second_seconds),
+                )
+            )
 
     return candidates
 

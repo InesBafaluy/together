@@ -43,11 +43,19 @@ class TripRequest:
     # None means taxi is not among the acceptable modes.
     max_taxi_share_cents: int | None
 
+    # Optional personal limit for walking to the shared pickup, in metres.
+    max_pickup_walk_m: int | None = None
+
     # Validate the time window and taxi budget when a request is created.
     def __post_init__(self) -> None:
         """Reject invalid departure windows and inconsistent taxi budgets."""
         if self.latest_departure < self.earliest_departure:
             raise ValueError("Latest departure must be at or after earliest departure.")
+
+        if self.max_pickup_walk_m is not None and (
+            type(self.max_pickup_walk_m) is not int or self.max_pickup_walk_m < 0
+        ):
+            raise ValueError("Pickup walking limit must be a nonnegative integer in metres.")
 
         accepts_taxi = "taxi" in self.acceptable_modes
         if accepts_taxi != (self.max_taxi_share_cents is not None):
