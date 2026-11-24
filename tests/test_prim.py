@@ -27,6 +27,10 @@ def journey(departure, arrival, *, walking):
         "sections": [{
             "type": "street_network" if walking else "public_transport",
             "departure_date_time": departure.strftime(DATE_FORMAT),
+            "arrival_date_time": arrival.strftime(DATE_FORMAT),
+            "from": {"name": "Saint-Michel Notre-Dame"},
+            "to": {"name": "Lozère"},
+            "display_informations": {"commercial_mode": "RER", "code": "B"},
         }],
     }
 
@@ -64,6 +68,10 @@ class PrimTests(TestCase):
         self.assertEqual(route.first_boarding, on_time)
         self.assertEqual(route.arrival, arrival)
         self.assertEqual(route.arrival.day, 25)
+        leg, = route.transit_legs
+        self.assertEqual((leg.mode, leg.line), ("RER", "B"))
+        self.assertEqual((leg.boarding_stop, leg.alighting_stop), ("Saint-Michel Notre-Dame", "Lozère"))
+        self.assertEqual((leg.departure, leg.arrival), (on_time, arrival))
 
     # Distinguish a rejected token from a valid request with no journey.
     def test_rejected_token(self):

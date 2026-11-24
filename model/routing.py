@@ -9,6 +9,18 @@ from .users import Coordinates, TripRequest
 
 
 @dataclass(frozen=True)
+class TransitLeg:
+    """One boarding and alighting on a scheduled transit service."""
+
+    mode: str
+    line: str | None
+    boarding_stop: str
+    alighting_stop: str
+    departure: datetime
+    arrival: datetime
+
+
+@dataclass(frozen=True)
 class Route:
     """A routed leg in local Paris time, with boarding time for transit."""
 
@@ -16,6 +28,7 @@ class Route:
     arrival: datetime
     distance_m: int | None = None
     first_boarding: datetime | None = None
+    transit_legs: tuple[TransitLeg, ...] = ()
 
 
 Router = Callable[[Coordinates, Coordinates, datetime, str, datetime | None], Route | None]

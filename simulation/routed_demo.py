@@ -8,9 +8,20 @@ from os import getenv
 
 from model.meeting_points import MeetingPoint, choose_meeting_point
 from model.prim import prim_route
+from model.routing import Route
 from model.users import Coordinates, TripRequest
 
 from .config import STATION_MEETING_LIMIT_M
+
+
+# Print the services in boarding order so solo and shared trips can be compared.
+def print_transit_legs(route: Route) -> None:
+    for leg in route.transit_legs:
+        service = f"{leg.mode} {leg.line}" if leg.line else leg.mode
+        print(
+            f"  {service}: {leg.boarding_stop} ({leg.departure:%H:%M:%S})"
+            f" → {leg.alighting_stop} ({leg.arrival:%H:%M:%S})"
+        )
 
 
 # Route fictional students via the same meeting point and print their time differences.
@@ -45,6 +56,7 @@ def run_demo(
     print(f"Meeting point: {plan.point.name}")
     print(f"Estimated wait alone before both arrive: {plan.solo_wait.total_seconds() / 60:.1f} min")
     print(f"Shared arrival: {result.shared.arrival:%Y-%m-%d %H:%M}")
+    print_transit_legs(result.shared)
     for student, walk, solo in zip((first, second), result.walks, result.solo):
         shared_minutes = (result.shared.arrival - student.earliest_departure).total_seconds() / 60
         walk_minutes = (walk.arrival - walk.departure).total_seconds() / 60
@@ -54,6 +66,7 @@ def run_demo(
             continue
         solo_minutes = (solo.arrival - student.earliest_departure).total_seconds() / 60
         print(f"  Solo {solo_minutes:.1f} min, shared minus solo {shared_minutes - solo_minutes:+.1f} min")
+        print_transit_legs(solo)
 
 
 if __name__ == "__main__":

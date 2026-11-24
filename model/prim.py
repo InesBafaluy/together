@@ -6,11 +6,24 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from .routing import Route
+from .routing import Route, TransitLeg
 from .users import Coordinates
 
 JOURNEYS_URL = "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/journeys"
 DATE_FORMAT = "%Y%m%dT%H%M%S"
+
+
+# Read the line, stops, and times for one public transport section.
+def parse_transit_leg(section: dict) -> TransitLeg:
+    info = section.get("display_informations", {})
+    return TransitLeg(
+        mode=info.get("commercial_mode") or info.get("physical_mode") or "Transit",
+        line=info.get("code") or info.get("label") or info.get("name"),
+        boarding_stop=section.get("from", {}).get("name") or "Unknown stop",
+        alighting_stop=section.get("to", {}).get("name") or "Unknown stop",
+        departure=datetime.strptime(section["departure_date_time"], DATE_FORMAT),
+        arrival=datetime.strptime(section["arrival_date_time"], DATE_FORMAT),
+    )
 
 
 # Query PRIM for a pedestrian route or a scheduled public transport itinerary.
@@ -84,6 +97,11 @@ def prim_route(
                 arrival=datetime.strptime(journey["arrival_date_time"], DATE_FORMAT),
                 distance_m=journey.get("distances", {}).get("walking"),
                 first_boarding=first_boarding,
+                transit_legs=tuple(
+                    parse_transit_leg(section)
+                    for section in sections
+                    if section["type"] == "public_transport"
+                ),
             )
         )
     return min(routes, key=lambda route: route.arrival, default=None)
