@@ -29,6 +29,8 @@ class Route:
     distance_m: int | None = None
     first_boarding: datetime | None = None
     transit_legs: tuple[TransitLeg, ...] = ()
+    first_stop_coordinates: Coordinates | None = None
+    walk_path: tuple[Coordinates, ...] = ()
 
 
 Router = Callable[[Coordinates, Coordinates, datetime, str, datetime | None], Route | None]
@@ -46,9 +48,9 @@ class RoutedComparison:
 # Route both students to a meeting point, then check the first shared transit service.
 def compare_transit_pair(
     first: TripRequest, second: TripRequest, pickup: Coordinates, route: Router,
-    *, on_rejection: Callable[[str], None] | None = None,
+    *, on_rejection: Callable[[str], None] | None = None, mode: str = "transit",
 ) -> RoutedComparison | None:
-    """Compare two transit users with a common destination and a proposed pickup."""
+    """Compare solo and shared trips for a common destination and proposed pickup."""
     if first.destination != second.destination:
         raise ValueError("This demo requires a shared destination.")
 
@@ -57,8 +59,9 @@ def compare_transit_pair(
         if on_rejection is not None:
             on_rejection(reason)
 
-    if any("public_transport" not in request.acceptable_modes for request in (first, second)):
-        return reject("Both students must accept public transport.")
+    accepted_mode = "public_transport" if mode == "transit" else mode
+    if any(accepted_mode not in request.acceptable_modes for request in (first, second)):
+        return reject(f"Both students must accept {accepted_mode}.")
 
     first_walk = route(first.origin, pickup, first.earliest_departure, "walk", None)
     second_walk = route(second.origin, pickup, second.earliest_departure, "walk", None)
@@ -80,8 +83,10 @@ def compare_transit_pair(
     deadline = min(first.latest_departure, second.latest_departure)
     if ready_together > deadline:
         return reject(f"Ready together at {ready_together:%H:%M:%S}, after the {deadline:%H:%M:%S} deadline.")
-    shared = route(pickup, first.destination, ready_together, "transit", deadline)
-    if shared is None or shared.first_boarding is None or shared.first_boarding > deadline:
+    shared = route(pickup, first.destination, ready_together, mode, deadline)
+    if shared is None or (mode == "transit" and (
+        shared.first_boarding is None or shared.first_boarding > deadline
+    )):
         if on_rejection is not None:
             later = route(pickup, first.destination, ready_together, "transit", None)
             if later is not None and later.first_boarding is not None:
@@ -92,9 +97,9 @@ def compare_transit_pair(
             return reject(f"PRIM returned no onward transit from {ready_together:%H:%M:%S}.")
         return None
 
-    # Each solo baseline starts at the student's original location and ready time.
+    # Each solo baseline uses the same mode from the student’s origin and ready time.
     solo = (
-        route(first.origin, first.destination, first.earliest_departure, "transit", None),
-        route(second.origin, second.destination, second.earliest_departure, "transit", None),
+        route(first.origin, first.destination, first.earliest_departure, mode, None),
+        route(second.origin, second.destination, second.earliest_departure, mode, None),
     )
     return RoutedComparison(solo, (first_walk, second_walk), shared)

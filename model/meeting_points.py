@@ -62,12 +62,13 @@ def load_meeting_venues(path: Path = CATALOG_PATH) -> list[MeetingPoint]:
 
 
 # Shortlist venues before making any routing requests.
-def nearby_venues(first: TripRequest, second: TripRequest) -> list[MeetingPoint]:
+def nearby_venues(first: TripRequest, second: TripRequest, *, radius_m: int = 500) -> list[MeetingPoint]:
     return [
         point for point in load_meeting_venues()
         if all(
-            request.max_pickup_walk_m is None
-            or distance_metres(request.origin, point.coordinates) <= request.max_pickup_walk_m
+            distance_metres(request.origin, point.coordinates) <= min(
+                radius_m, request.max_pickup_walk_m if request.max_pickup_walk_m is not None else radius_m
+            )
             for request in (first, second)
         )
     ]
@@ -102,6 +103,7 @@ def choose_meeting_point(
     station_limit_m: int = 200,
     on_rejection: Callable[[MeetingPoint, str], None] | None = None,
     on_feasible: Callable[[MeetingPlan], None] | None = None,
+    mode: str = "transit",
 ) -> MeetingPlan | None:
     """Break ties in time spent alone by choosing the earlier shared arrival."""
     # Both solo routes are identical across points, so reuse their results.
@@ -110,7 +112,7 @@ def choose_meeting_point(
     best_rank = None
     for point in points:
         comparison = compare_transit_pair(
-            first, second, point.coordinates, cached_route,
+            first, second, point.coordinates, cached_route, mode=mode,
             on_rejection=partial(on_rejection, point) if on_rejection is not None else None,
         )
         if comparison is None:

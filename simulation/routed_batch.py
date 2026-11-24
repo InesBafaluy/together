@@ -56,10 +56,14 @@ def print_routed_match(
     candidate: CandidatePair, plan: MeetingPlan, by_student: Mapping[str, TripRequest],
 ) -> None:
     shared = plan.comparison.shared
-    print(f"  {' + '.join(candidate.student_ids)} via {plan.point.name}")
+    print(f"  {' + '.join(candidate.student_ids)} by {candidate.transport_mode} via {plan.point.name}")
     deadline = min(by_student[student].latest_departure for student in candidate.student_ids)
     print(f"  Wait alone: {plan.solo_wait.total_seconds() / 60:.1f} min")
-    print(f"  Shared boarding deadline: {deadline:%H:%M:%S}")
+    if candidate.taxi_shares_cents is None:
+        print(f"  Shared boarding deadline: {deadline:%H:%M:%S}")
+    else:
+        shares = " / ".join(f"€{share / 100:.2f}" for share in candidate.taxi_shares_cents)
+        print(f"  Simulated fare shares: {shares}")
     print(f"  Shared arrival: {shared.arrival:%Y-%m-%d %H:%M:%S}")
     print_transit_legs(shared)
     for student, walk, solo in zip(
@@ -68,7 +72,7 @@ def print_routed_match(
         ready = by_student[student].earliest_departure
         shared_minutes = (shared.arrival - ready).total_seconds() / 60
         walk_minutes = (walk.arrival - walk.departure).total_seconds() / 60
-        solo_summary = "no solo transit found"
+        solo_summary = "no solo route found"
         if solo is not None:
             solo_minutes = (solo.arrival - ready).total_seconds() / 60
             solo_summary = (

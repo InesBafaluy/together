@@ -3,22 +3,22 @@
 from argparse import ArgumentParser
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from functools import partial
+from functools import cache, partial
 from itertools import combinations
 from os import getenv
 from random import Random
 
 from app.recommendations import StudentOptions, build_student_options
 from matching.greedy import greedy_match
-from matching.max_coverage import max_coverage_match
+from matching.lexicographic import lexicographic_match
 from model.candidates import CandidatePair, generate_candidate_pairs
 from model.meeting_points import MeetingPlan, MeetingPoint, halfway_point, load_meeting_venues
 from model.prim import prim_route
 from model.routed_candidates import routed_options
-from model.routing import Router
+from model.routing import Route, Router
 from model.taxi_fare import estimate_taxi_fare_cents
 from model.users import Coordinates, TripRequest, distance_metres
-from model.utility import routed_transit_score, trip_utility_score
+from model.utility import trip_utility_score, waiting_time_score
 
 from . import config
 from .generate_users import generate_requests
@@ -43,6 +43,30 @@ def describe_trip(candidate: CandidatePair, request: TripRequest) -> str:
     )
 
 
+# Estimate the vehicle fare from the actual candidate pickup and its local hour.
+def simulated_fare(pickup: Coordinates, destination: Coordinates, duration: timedelta, hour: int) -> int:
+    return estimate_taxi_fare_cents(
+        distance_metres(pickup, destination), duration.total_seconds() / 60,
+        base_fare_cents=config.TAXI_BASE_FARE_CENTS,
+        cents_per_km=config.TAXI_CENTS_PER_KM,
+        cents_per_minute=config.TAXI_CENTS_PER_MINUTE,
+        fare_multiplier=config.TAXI_FARE_MULTIPLIERS_BY_HOUR.get(hour, 1.0),
+    )
+
+
+# Use live walking routes and a simulated car journey for the taxi option.
+def taxi_router(route: Router) -> Router:
+    # Cache repeated walks and simulated drives within the batch.
+    @cache
+    def estimate(origin: Coordinates, destination: Coordinates, ready: datetime,
+                 mode: str, deadline: datetime | None) -> Route | None:
+        if mode == "walk":
+            return route(origin, destination, ready, mode, deadline)
+        return Route(ready, ready + timedelta(minutes=config.SYNTHETIC_TAXI_RIDE_MINUTES))
+
+    return estimate
+
+
 # Generate a fictional batch and estimate one total taxi fare per potential pair.
 def synthetic_scenario(
     students: int, seed: int, start: datetime = datetime(2026, 11, 22, 20),
@@ -55,16 +79,10 @@ def synthetic_scenario(
             continue
         # Use straight-line distance from the halfway pickup as a road-distance proxy.
         pickup = halfway_point(first, second).coordinates
-        distance = distance_metres(pickup, first.destination)
         # Use the later student's ready time as a proxy for the pickup hour.
         pickup_hour = max(first.earliest_departure, second.earliest_departure).hour
-        quotes[frozenset({first.student_id, second.student_id})] = estimate_taxi_fare_cents(
-            distance,
-            config.SYNTHETIC_TAXI_RIDE_MINUTES,
-            base_fare_cents=config.TAXI_BASE_FARE_CENTS,
-            cents_per_km=config.TAXI_CENTS_PER_KM,
-            cents_per_minute=config.TAXI_CENTS_PER_MINUTE,
-            fare_multiplier=config.TAXI_FARE_MULTIPLIERS_BY_HOUR.get(pickup_hour, 1.0),
+        quotes[frozenset({first.student_id, second.student_id})] = simulated_fare(
+            pickup, first.destination, timedelta(minutes=config.SYNTHETIC_TAXI_RIDE_MINUTES), pickup_hour,
         )
     return requests, quotes
 
@@ -82,18 +100,37 @@ def compare_matchers(
     requests_by_student = {request.student_id: request for request in requests}
 
     # Use the same fictional fare and ride time for the objective and metrics.
+    @cache
     def outcome(candidate: CandidatePair) -> PairOutcome:
         if plans is not None:
-            arrival = plans[candidate].comparison.shared.arrival
+            comparison = plans[candidate].comparison
+            arrival = comparison.shared.arrival
             elapsed = sum(
                 (arrival - requests_by_student[student].earliest_departure) // timedelta(seconds=1)
                 for student in candidate.student_ids
             )
-            utility = routed_transit_score(
-                candidate, plans=plans, requests_by_student=requests_by_student,
-                fare_cents_per_student=300,
+            fare = sum(candidate.taxi_shares_cents or (300, 300))
+            wait = -waiting_time_score(candidate, requests_by_student)
+            utility = -(60 * fare + 25 * elapsed + 25 * wait)
+            savings = tuple(
+                (solo.arrival - arrival) // timedelta(seconds=1)
+                for solo in comparison.solo if solo is not None
             )
-            return PairOutcome(600, 0, utility, itinerary_seconds=elapsed)
+            # Detour measures extra travel, excluding the wait at the pickup.
+            shared_seconds = (arrival - candidate.departure_window[0]) // timedelta(seconds=1)
+            detour_seconds = sum(
+                max(0, walk + shared_seconds - (
+                    (solo.arrival - requests_by_student[student].earliest_departure)
+                    // timedelta(seconds=1)
+                ))
+                for student, walk, solo in zip(
+                    candidate.student_ids, candidate.pickup_walk_seconds, comparison.solo
+                ) if solo is not None
+            )
+            return PairOutcome(
+                fare, 0, utility, itinerary_seconds=elapsed,
+                time_saved_seconds=savings, detour_seconds=detour_seconds,
+            )
 
         if candidate.transport_mode == "taxi":
             fares = candidate.taxi_shares_cents
@@ -112,24 +149,56 @@ def compare_matchers(
             wait_cents_per_minute=50,
             travel_cents_per_minute=25,
         )
-        return PairOutcome(sum(fares), sum(travel_minutes), utility)
+        # The synthetic solo and shared rides use the same in-vehicle duration.
+        # Only the walk and wait at pickup add time to the shared journey.
+        departure = candidate.departure_window[0]
+        savings = tuple(
+            (requests_by_student[student].earliest_departure - departure)
+            // timedelta(seconds=1)
+            for student in candidate.student_ids
+        )
+        return PairOutcome(
+            sum(fares), sum(travel_minutes), utility, time_saved_seconds=savings,
+            detour_seconds=sum(candidate.pickup_walk_seconds),
+        )
 
-    # Give the lexicographic matcher just the utility score for each candidate.
-    def score(candidate: CandidatePair) -> int:
-        return outcome(candidate).utility_score
+    # Score only a mode the two students both explicitly prefer.
+    def consensus(candidate: CandidatePair) -> int:
+        return int(all(
+            requests_by_student[student].preferred_mode == candidate.transport_mode
+            for student in candidate.student_ids
+        ))
 
-    views = build_student_options(candidates, score)
+    # Hold coverage and consensus preference first for the app recommendation.
+    views = build_student_options(candidates, (consensus, lambda pair: outcome(pair).utility_score))
 
-    # A recommendation appears under both students. Count each trip just once.
-    recommendations = {
-        options.recommended for options in views.values() if options.recommended is not None
-    }
+    # Compare the six original policy orders on the same complete candidate set.
+    # Maximize negative wait so shorter waits rank first.
+    def wait(pair: CandidatePair) -> int:
+        return waiting_time_score(pair, requests_by_student)
 
-    matchings = {
-        "Greedy": greedy_match(candidates),
-        "Maximum coverage": max_coverage_match(candidates),
-        "Lexicographic": recommendations,
-    }
+    # Maximize negative fare so cheaper assignments rank first.
+    def fare(pair: CandidatePair) -> int:
+        return -outcome(pair).fare_cents
+
+    # Minimize extra travel compared with the same-mode solo baseline.
+    def detour(pair: CandidatePair) -> int:
+        return -outcome(pair).detour_seconds
+
+    recommendation = list(dict.fromkeys(
+        option.recommended for option in views.values() if option.recommended is not None
+    ))
+    matchings = {"Greedy": greedy_match(candidates)}
+    for label, scores in (
+        ("Coverage only", ()),
+        ("Coverage, wait", (wait,)),
+        ("Coverage, fare, wait", (fare, wait)),
+        ("Coverage, wait, fare", (wait, fare)),
+        ("Coverage, detour, wait", (detour, wait)),
+        ("Coverage, utility", (lambda pair: outcome(pair).utility_score,)),
+    ):
+        matchings[label] = lexicographic_match(candidates, scores)
+    matchings["Recommendation (coverage, preference, utility)"] = recommendation
     metrics = {
         label: evaluate_matching(matches, requests_by_student, pair_outcome=outcome)
         for label, matches in matchings.items()
@@ -165,10 +234,19 @@ def describe_averages(metrics: MatchingMetrics) -> str:
         ("Fare", metrics.average_fare_euros, " EUR"),
         ("Utility", metrics.average_utility_euros, " EUR-equivalent"),
     )
-    return ", ".join(
+    text = ", ".join(
         f"{label}: {value:.2f}{unit}" if value is not None else f"{label}: n/a"
         for label, value, unit in averages
     )
+    saved = metrics.average_time_saved_minutes
+    p90 = metrics.p90_wait_minutes
+    slower = metrics.slower_share
+    return text + ", " + ", ".join((
+        f"P90 wait: {p90:.2f} min" if p90 is not None else "P90 wait: n/a",
+        f"Time saved vs solo: {saved:+.2f} min" if saved is not None else "Time saved vs solo: n/a",
+        f"Slower vs solo: {slower:.1%} ({len(metrics.time_saved_samples_seconds)} compared)"
+        if slower is not None else "Slower vs solo: n/a",
+    ))
 
 
 # Generate a fresh batch per trial and pool the results for each matcher.
@@ -198,9 +276,12 @@ def run_trials(
             plans = routed_options(
                 requests, route, stations=(STATION,), pickup_radius_m=pickup_radius_m,
                 on_rejection=record_rejection if explain_routes else None,
+                taxi_route=taxi_router(route), taxi_fare=simulated_fare,
             )
-            print(f"Trial {trial + 1}: {len(requests)} requests, {len(plans)} routed transit options")
-            if explain_routes and not plans:
+            taxis = sum(pair.transport_mode == "taxi" for pair in plans)
+            print(f"Trial {trial + 1}: {len(requests)} requests, "
+                  f"{len(plans) - taxis} routed transit options, {taxis} simulated taxi options")
+            if explain_routes and len(plans) == taxis:
                 if rejections:
                     print("Rejected meeting points")
                     for rejection in rejections:
@@ -228,6 +309,8 @@ def run_trials(
             average_itinerary_minutes=pool_student_average(summaries, lambda m: m.average_itinerary_minutes),
             average_fare_euros=pool_student_average(summaries, lambda m: m.average_fare_euros),
             average_walk_minutes=pool_student_average(summaries, lambda m: m.average_walk_minutes),
+            wait_samples_seconds=tuple(value for m in summaries for value in m.wait_samples_seconds),
+            time_saved_samples_seconds=tuple(value for m in summaries for value in m.time_saved_samples_seconds),
         )
         pooled_metrics[label] = pooled
         print(
@@ -290,6 +373,7 @@ if __name__ == "__main__":
     parser.add_argument("--routing", choices=("estimated", "prim"), default="estimated")
     parser.add_argument("--start", type=datetime.fromisoformat, help="Paris time anchoring the survey departure bands (normally 20:00).")
     parser.add_argument("--pickup-radius", type=int, choices=(200, 500, 1000), default=500)
+    parser.add_argument("--compare-radii", action="store_true", help="Run the same batches at 200, 500, and 1000 m.")
     parser.add_argument("--show-routes", action="store_true", help="Show selected transit legs and solo comparisons for the first trial.")
     args = parser.parse_args()
     if args.students is not None and args.students < 0:
@@ -302,17 +386,25 @@ if __name__ == "__main__":
         if not token or args.start is None or args.students is None:
             parser.error("PRIM routing requires PRIM_API_KEY, --start, and --students.")
         route = partial(prim_route, token=token)
+    if args.compare_radii and args.students is None:
+        parser.error("--compare-radii requires --students")
     if args.show_routes and route is None:
         parser.error("--show-routes requires --routing prim")
-    if (args.trials is None and route is None and args.start is None and args.pickup_radius == 500):
+    if (not args.compare_radii and args.trials is None and route is None and args.start is None and args.pickup_radius == 500):
         run_demo(students=args.students, seed=42 if args.seed is None else args.seed)
     elif args.students is not None:
         try:
-            run_trials(
-                students=args.students, trials=args.trials or 1, seed=args.seed,
-                route=route, start=args.start or datetime(2026, 11, 22, 20),
-                pickup_radius_m=args.pickup_radius, show_routes=args.show_routes,
-            )
+            radii = (200, 500, 1000) if args.compare_radii else (args.pickup_radius,)
+            seed = 42 if args.compare_radii and args.seed is None else args.seed
+            # Reuse identical route queries across the radius sweep.
+            router = cache(route) if route is not None and args.compare_radii else route
+            for radius in radii:
+                print(f"Pickup radius {radius} m")
+                run_trials(
+                    students=args.students, trials=args.trials or 1, seed=seed,
+                    route=router, start=args.start or datetime(2026, 11, 22, 20),
+                    pickup_radius_m=radius, show_routes=args.show_routes,
+                )
         except (RuntimeError, ValueError) as error:
             parser.exit(1, f"{error}\n")
     else:

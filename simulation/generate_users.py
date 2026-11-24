@@ -34,6 +34,7 @@ def generate_requests(
         raise ValueError("Request count must be nonnegative.")
 
     random = Random(seed)
+    preference_random = Random(f"preferences:{seed}")
     prices = [
         price for price, frequency in config.TAXI_BUDGET_COUNTS_EUROS.items()
         for _ in range(frequency)
@@ -71,10 +72,12 @@ def generate_requests(
         detour = random.choices(
             tuple(config.MAX_DETOUR_COUNTS_MINUTES), weights=tuple(config.MAX_DETOUR_COUNTS_MINUTES.values())
         )[0]
+        # The survey gives acceptable modes. Use a separate draw for first choices.
+        preference = preference_random.choice(modes) if modes else None
         requests.append(TripRequest(
             f"S{index + 1}", origin, campus, ready,
             ready + timedelta(minutes=config.BOARDING_WINDOW_MINUTES), modes, budget,
-            max_pickup_wait_seconds=wait * 60, max_detour_minutes=detour,
+            max_pickup_wait_seconds=wait * 60, max_detour_minutes=detour, preferred_mode=preference,
         ))
 
     return requests

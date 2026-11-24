@@ -11,6 +11,7 @@ def max_coverage_match(
     candidates: Sequence[CandidatePair],
     *,
     pair_score: Callable[[CandidatePair], int] | None = None,
+    score_functions: Sequence[Callable[[CandidatePair], int]] = (),
 ) -> list[CandidatePair]:
     """Maximize coverage, optionally breaking ties by total pair score."""
     # Index each option under both of its students so we can find their partners.
@@ -19,13 +20,12 @@ def max_coverage_match(
         for student_id in candidate.student_ids:
             options_by_student.setdefault(student_id, []).append(candidate)
 
-    scores = {}
-    if pair_score is not None:
-        scores = {candidate: pair_score(candidate) for candidate in candidates}
+    objectives = (pair_score, *score_functions) if pair_score is not None else score_functions
+    scores = {candidate: tuple(score(candidate) for score in objectives) for candidate in candidates}
 
-    # Rank a matching by its pair count first and its total score second.
-    def rank(matches: tuple[CandidatePair, ...]) -> tuple[int, int]:
-        return len(matches), sum(scores.get(candidate, 0) for candidate in matches)
+    # Compare the totals over the entire assignment in priority order.
+    def rank(matches: tuple[CandidatePair, ...]) -> tuple[int, ...]:
+        return (len(matches), *(sum(scores[pair][i] for pair in matches) for i in range(len(objectives))))
 
     # Solve the remaining matching problem once for each set of available students.
     @cache

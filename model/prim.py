@@ -91,12 +91,21 @@ def prim_route(
             first_boarding is None or first_boarding > latest_boarding
         ):
             continue
+        # Read stop coordinates and walking geometry when supplied by PRIM.
+        stop = (boarding or {}).get("from", {}).get("stop_point", {}).get("coord", {})
+        path = tuple(
+            Coordinates(float(lat), float(lon))
+            for section in sections
+            for lon, lat in (section.get("geojson") or {}).get("coordinates", [])
+        ) if mode == "walk" else ()
         routes.append(
             Route(
                 departure=departure,
                 arrival=datetime.strptime(journey["arrival_date_time"], DATE_FORMAT),
                 distance_m=journey.get("distances", {}).get("walking"),
                 first_boarding=first_boarding,
+                first_stop_coordinates=Coordinates(float(stop["lat"]), float(stop["lon"])) if stop else None,
+                walk_path=path,
                 transit_legs=tuple(
                     parse_transit_leg(section)
                     for section in sections

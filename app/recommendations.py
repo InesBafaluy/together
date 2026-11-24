@@ -18,7 +18,7 @@ class StudentOptions:
 # Run the matcher once for the whole batch, then gather the options for each student.
 def build_student_options(
     candidates: Sequence[CandidatePair],
-    pair_score: Callable[[CandidatePair], int],
+    pair_score: Callable[[CandidatePair], int] | Sequence[Callable[[CandidatePair], int]],
 ) -> dict[str, StudentOptions]:
     """Return an options view for each student with at least one candidate."""
     recommended_by_student: dict[str, CandidatePair] = {}

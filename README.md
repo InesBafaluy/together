@@ -59,3 +59,18 @@ python -m compileall -q model matching simulation app tests
 
 This checks Python syntax in those folders. It becomes useful as we add code.
 The starter uses Python's standard library and needs no additional packages.
+
+### Compare pickup radii
+
+Run the same seeded batches at 200 m, 500 m, and 1 km.
+
+```sh
+python -m simulation.experiments --students 16 --trials 5 --seed 42 --compare-radii
+```
+
+To use PRIM walking and public transport routes, set `PRIM_API_KEY` and add
+`--routing prim --start 2026-11-24T20:00` (choose a date covered by PRIM).
+Add `--show-routes` to show selected details for the first batch at each radius.
+Taxi fares and driving times are simulated. Solo comparisons use the same mode
+as the shared trip. First choices are sampled uniformly from each fictional
+student's acceptable modes.

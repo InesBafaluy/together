@@ -49,6 +49,8 @@ class TripRequest:
     # Time spent alone at the pickup and extra time caused by a route detour.
     max_pickup_wait_seconds: int | None = None
     max_detour_minutes: int | None = None
+    # A first choice is optional and must also be an acceptable mode.
+    preferred_mode: str | None = None
 
     # Validate the time window and taxi budget when a request is created.
     def __post_init__(self) -> None:
@@ -64,6 +66,9 @@ class TripRequest:
             type(self.max_pickup_walk_m) is not int or self.max_pickup_walk_m < 0
         ):
             raise ValueError("Pickup walking limit must be a nonnegative integer in metres.")
+
+        if self.preferred_mode is not None and self.preferred_mode not in self.acceptable_modes:
+            raise ValueError("Preferred mode must be acceptable.")
 
         accepts_taxi = "taxi" in self.acceptable_modes
         if accepts_taxi != (self.max_taxi_share_cents is not None):
