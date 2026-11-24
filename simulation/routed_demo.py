@@ -34,7 +34,8 @@ def run_demo(
             "Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443),
             is_station=True,
         ),)
-    campus = Coordinates(48.7138, 2.2107)
+    # Use the mapped location of Résidence Schaeffer, Building 80.
+    campus = Coordinates(latitude=48.71093, longitude=2.21386)
     first = TripRequest(
         "A", Coordinates(48.8527, 2.3432), campus, ready,
         ready + timedelta(minutes=30), ("public_transport",), None, 500,
@@ -53,6 +54,7 @@ def run_demo(
         return
 
     result = plan.comparison
+    print("Destination: École Polytechnique, Résidence Schaeffer, Building 80")
     print(f"Meeting point: {plan.point.name}")
     print(f"Estimated wait alone before both arrive: {plan.solo_wait.total_seconds() / 60:.1f} min")
     print(f"Shared arrival: {result.shared.arrival:%Y-%m-%d %H:%M}")
