@@ -12,13 +12,15 @@ from app.recommendations import StudentOptions, build_student_options
 from matching.greedy import greedy_match
 from matching.max_coverage import max_coverage_match
 from model.candidates import CandidatePair, generate_candidate_pairs
-from model.meeting_points import MeetingPlan, load_meeting_venues
+from model.meeting_points import MeetingPlan, MeetingPoint, halfway_point, load_meeting_venues
 from model.prim import prim_route
 from model.routed_candidates import routed_options
 from model.routing import Router
-from model.users import Coordinates, TripRequest
+from model.taxi_fare import estimate_taxi_fare_cents
+from model.users import Coordinates, TripRequest, distance_metres
 from model.utility import routed_transit_score, trip_utility_score
 
+from . import config
 from .generate_users import generate_requests
 from .metrics import MatchingMetrics, PairOutcome, evaluate_matching
 from .routed_batch import STATION, print_routed_match
@@ -41,16 +43,29 @@ def describe_trip(candidate: CandidatePair, request: TripRequest) -> str:
     )
 
 
-# Generate a fictional batch and supply a €30 quote for each potential taxi pair.
+# Generate a fictional batch and estimate one total taxi fare per potential pair.
 def synthetic_scenario(
     students: int, seed: int, start: datetime = datetime(2026, 11, 22, 20),
 ) -> tuple[list[TripRequest], dict[frozenset[str], int]]:
     requests = generate_requests(students, seed=seed, start=start)
     taxi_users = [request for request in requests if "taxi" in request.acceptable_modes]
-    quotes = {
-        frozenset({first.student_id, second.student_id}): 3000
-        for first, second in combinations(taxi_users, 2)
-    }
+    quotes = {}
+    for first, second in combinations(taxi_users, 2):
+        if first.destination != second.destination:
+            continue
+        # Use straight-line distance from the halfway pickup as a road-distance proxy.
+        pickup = halfway_point(first, second).coordinates
+        distance = distance_metres(pickup, first.destination)
+        # Use the later student's ready time as a proxy for the pickup hour.
+        pickup_hour = max(first.earliest_departure, second.earliest_departure).hour
+        quotes[frozenset({first.student_id, second.student_id})] = estimate_taxi_fare_cents(
+            distance,
+            config.SYNTHETIC_TAXI_RIDE_MINUTES,
+            base_fare_cents=config.TAXI_BASE_FARE_CENTS,
+            cents_per_km=config.TAXI_CENTS_PER_KM,
+            cents_per_minute=config.TAXI_CENTS_PER_MINUTE,
+            fare_multiplier=config.TAXI_FARE_MULTIPLIERS_BY_HOUR.get(pickup_hour, 1.0),
+        )
     return requests, quotes
 
 
@@ -84,7 +99,7 @@ def compare_matchers(
             fares = candidate.taxi_shares_cents
             if fares is None:
                 raise ValueError("The demo requires a fare quote for every taxi option.")
-            travel_minutes = (30, 30)
+            travel_minutes = (config.SYNTHETIC_TAXI_RIDE_MINUTES,) * 2
         else:
             fares = (300, 300)
             travel_minutes = (50, 50)
@@ -166,6 +181,12 @@ def run_trials(
     if trials < 1:
         raise ValueError("Trial count must be positive.")
 
+    rejections: list[str] = []
+
+    # Keep the pair, meeting point, and reason together for the route report.
+    def record_rejection(first: str, second: str, point: MeetingPoint, reason: str) -> None:
+        rejections.append(f"  {first} + {second} via {point.name}: {reason}")
+
     random = Random(seed)
     results: dict[str, list[MatchingMetrics]] = {}
     for trial in range(trials):
@@ -173,8 +194,19 @@ def run_trials(
         requests, quotes = synthetic_scenario(students, trial_seed, start)
         plans = None
         if route is not None:
-            plans = routed_options(requests, route, stations=(STATION,), pickup_radius_m=pickup_radius_m)
+            explain_routes = show_routes and trial == 0
+            plans = routed_options(
+                requests, route, stations=(STATION,), pickup_radius_m=pickup_radius_m,
+                on_rejection=record_rejection if explain_routes else None,
+            )
             print(f"Trial {trial + 1}: {len(requests)} requests, {len(plans)} routed transit options")
+            if explain_routes and not plans:
+                if rejections:
+                    print("Rejected meeting points")
+                    for rejection in rejections:
+                        print(rejection)
+                else:
+                    print("No pairs reached meeting-point checks for public transport.")
         metrics, _ = compare_matchers(
             requests, quotes, plans=plans, pickup_radius_m=pickup_radius_m,
             show_routes=show_routes and trial == 0,

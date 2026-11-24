@@ -39,3 +39,12 @@ MAX_DETOUR_COUNTS_MINUTES = {0: 1, 5: 2, 10: 8, 15: 6, 20: 2, 25: 1}
 # The boarding deadline is separate from the limit on waiting alone at a pickup.
 BOARDING_WINDOW_MINUTES = 30
 STATION_MEETING_LIMIT_M = 200
+
+# Fictional taxi rates for the simulation, in cents. Duration is in-vehicle time.
+TAXI_BASE_FARE_CENTS = 400
+TAXI_CENTS_PER_KM = 85
+TAXI_CENTS_PER_MINUTE = 25
+SYNTHETIC_TAXI_RIDE_MINUTES = 30
+
+# Calibrate a 20 km, 30-minute ride to about €50 from 01:00 to 01:59.
+TAXI_FARE_MULTIPLIERS_BY_HOUR = {1: 1.75}

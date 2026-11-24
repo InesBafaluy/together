@@ -1,7 +1,7 @@
 """Generate reusable transit candidates from routed meeting options."""
 
-from collections.abc import Sequence
-from functools import cache
+from collections.abc import Callable, Sequence
+from functools import cache, partial
 from itertools import combinations
 
 from .candidates import CandidatePair
@@ -14,6 +14,7 @@ from .users import TripRequest, distance_metres
 def routed_options(
     requests: Sequence[TripRequest], route: Router, *, pickup_radius_m: int = 500,
     stations: Sequence[MeetingPoint] = (), station_limit_m: int = 200,
+    on_rejection: Callable[[str, str, MeetingPoint, str], None] | None = None,
 ) -> dict[CandidatePair, MeetingPlan]:
     if pickup_radius_m < 0:
         raise ValueError("Pickup radius must be nonnegative.")
@@ -30,10 +31,16 @@ def routed_options(
         if distance_metres(first.origin, second.origin) > pickup_radius_m:
             continue
 
+        # Attach the student IDs to each meeting-point rejection for the caller.
+        report_rejection = None
+        if on_rejection is not None:
+            report_rejection = partial(on_rejection, first.student_id, second.student_id)
+
         plans: list[MeetingPlan] = []
         choose_meeting_point(
             first, second, (*stations, *nearby_venues(first, second), halfway_point(first, second)),
             cached_route, station_limit_m=station_limit_m, on_feasible=plans.append,
+            on_rejection=report_rejection,
         )
         # Retain the midpoint only when this pair has no viable named meeting spot.
         named_plans = [plan for plan in plans if not plan.point.is_midpoint]
