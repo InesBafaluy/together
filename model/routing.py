@@ -45,34 +45,51 @@ class RoutedComparison:
 
 # Route both students to a meeting point, then check the first shared transit service.
 def compare_transit_pair(
-    first: TripRequest, second: TripRequest, pickup: Coordinates, route: Router
+    first: TripRequest, second: TripRequest, pickup: Coordinates, route: Router,
+    *, on_rejection: Callable[[str], None] | None = None,
 ) -> RoutedComparison | None:
     """Compare two transit users with a common destination and a proposed pickup."""
     if first.destination != second.destination:
         raise ValueError("This demo requires a shared destination.")
 
+    # Report the first failed check to callers that request diagnostics.
+    def reject(reason: str) -> None:
+        if on_rejection is not None:
+            on_rejection(reason)
+
     if any("public_transport" not in request.acceptable_modes for request in (first, second)):
-        return None
+        return reject("Both students must accept public transport.")
 
     first_walk = route(first.origin, pickup, first.earliest_departure, "walk", None)
     second_walk = route(second.origin, pickup, second.earliest_departure, "walk", None)
     if first_walk is None or second_walk is None:
-        return None
+        missing = first if first_walk is None else second
+        return reject(f"PRIM found no walk to this point for student {missing.student_id}.")
     if not pickup_wait_fits(first, second, first_walk.arrival, second_walk.arrival):
-        return None
+        wait = abs(first_walk.arrival - second_walk.arrival).total_seconds() / 60
+        return reject(f"Estimated wait alone of {wait:.1f} min exceeds the early student’s limit.")
 
     for request, walk in ((first, first_walk), (second, second_walk)):
         limit = request.max_pickup_walk_m
         if limit is not None and (walk.distance_m is None or walk.distance_m > limit):
-            return None
+            distance = "unknown" if walk.distance_m is None else f"{walk.distance_m} m"
+            return reject(f"Student {request.student_id}: walk {distance}, personal limit {limit} m.")
 
     # The pair can start the shared leg once both students have arrived.
     ready_together = max(first_walk.arrival, second_walk.arrival)
     deadline = min(first.latest_departure, second.latest_departure)
     if ready_together > deadline:
-        return None
+        return reject(f"Ready together at {ready_together:%H:%M:%S}, after the {deadline:%H:%M:%S} deadline.")
     shared = route(pickup, first.destination, ready_together, "transit", deadline)
     if shared is None or shared.first_boarding is None or shared.first_boarding > deadline:
+        if on_rejection is not None:
+            later = route(pickup, first.destination, ready_together, "transit", None)
+            if later is not None and later.first_boarding is not None:
+                return reject(
+                    f"No itinerary met the {deadline:%H:%M:%S} boarding deadline. "
+                    f"Without it, PRIM returned boarding at {later.first_boarding:%H:%M:%S}."
+                )
+            return reject(f"PRIM returned no onward transit from {ready_together:%H:%M:%S}.")
         return None
 
     # Each solo baseline starts at the student's original location and ready time.

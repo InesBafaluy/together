@@ -45,16 +45,34 @@ def run_demo(
         "B", Coordinates(48.8541, 2.3451), campus, second_ready,
         second_ready + timedelta(minutes=30), ("public_transport",), None, 500,
     )
+    route = partial(prim_route, token=token)
+    rejections: list[tuple[str, str]] = []
+
+    # Collect the rejection reason for each meeting point.
+    def record_rejection(point: MeetingPoint, reason: str) -> None:
+        rejections.append((point.name, reason))
+
     plan = choose_meeting_point(
-        first, second, points, partial(prim_route, token=token),
+        first, second, points, route,
         station_limit_m=STATION_MEETING_LIMIT_M,
+        on_rejection=record_rejection,
     )
+    print("Destination: École Polytechnique, Résidence Schaeffer, Building 80")
     if plan is None:
         print("None of the supplied meeting points meets both students' limits.")
+        for name, reason in rejections:
+            print(f"  {name}: {reason}")
+        for student in (first, second):
+            solo = route(student.origin, student.destination, student.earliest_departure, "transit")
+            print(f"Student {student.student_id}, solo from {student.earliest_departure:%H:%M:%S}")
+            if solo is None:
+                print("  PRIM returned no solo transit itinerary.")
+                continue
+            print(f"  Arrival: {solo.arrival:%Y-%m-%d %H:%M:%S}")
+            print_transit_legs(solo)
         return
 
     result = plan.comparison
-    print("Destination: École Polytechnique, Résidence Schaeffer, Building 80")
     print(f"Meeting point: {plan.point.name}")
     print(f"Estimated wait alone before both arrive: {plan.solo_wait.total_seconds() / 60:.1f} min")
     print(f"Shared arrival: {result.shared.arrival:%Y-%m-%d %H:%M}")
