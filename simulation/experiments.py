@@ -3,19 +3,25 @@
 from argparse import ArgumentParser
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import partial
 from itertools import combinations
+from os import getenv
 from random import Random
 
 from app.recommendations import StudentOptions, build_student_options
 from matching.greedy import greedy_match
 from matching.max_coverage import max_coverage_match
 from model.candidates import CandidatePair, generate_candidate_pairs
-from model.meeting_points import load_meeting_venues
+from model.meeting_points import MeetingPlan, load_meeting_venues
+from model.prim import prim_route
+from model.routed_candidates import routed_options
+from model.routing import Router
 from model.users import Coordinates, TripRequest
-from model.utility import trip_utility_score
+from model.utility import routed_transit_score, trip_utility_score
 
 from .generate_users import generate_requests
 from .metrics import MatchingMetrics, PairOutcome, evaluate_matching
+from .routed_batch import STATION, print_routed_match
 
 
 # Format a trip so the demo can show the students, mode, and departure window.
@@ -37,9 +43,9 @@ def describe_trip(candidate: CandidatePair, request: TripRequest) -> str:
 
 # Generate a fictional batch and supply a €30 quote for each potential taxi pair.
 def synthetic_scenario(
-    students: int, seed: int
+    students: int, seed: int, start: datetime = datetime(2026, 11, 22, 20),
 ) -> tuple[list[TripRequest], dict[frozenset[str], int]]:
-    requests = generate_requests(students, seed=seed)
+    requests = generate_requests(students, seed=seed, start=start)
     taxi_users = [request for request in requests if "taxi" in request.acceptable_modes]
     quotes = {
         frozenset({first.student_id, second.student_id}): 3000
@@ -50,15 +56,30 @@ def synthetic_scenario(
 
 # Evaluate all matchers on the same candidate options.
 def compare_matchers(
-    requests: list[TripRequest], quotes: dict[frozenset[str], int]
+    requests: list[TripRequest], quotes: dict[frozenset[str], int],
+    *, plans: dict[CandidatePair, MeetingPlan] | None = None,
+    pickup_radius_m: int = 500, show_routes: bool = False,
 ) -> tuple[dict[str, MatchingMetrics], dict[str, StudentOptions]]:
-    candidates = generate_candidate_pairs(
+    candidates = list(plans) if plans is not None else generate_candidate_pairs(
         requests, taxi_fares_cents=quotes, meeting_points=load_meeting_venues(),
+        pickup_radius_m=pickup_radius_m,
     )
     requests_by_student = {request.student_id: request for request in requests}
 
     # Use the same fictional fare and ride time for the objective and metrics.
     def outcome(candidate: CandidatePair) -> PairOutcome:
+        if plans is not None:
+            arrival = plans[candidate].comparison.shared.arrival
+            elapsed = sum(
+                (arrival - requests_by_student[student].earliest_departure) // timedelta(seconds=1)
+                for student in candidate.student_ids
+            )
+            utility = routed_transit_score(
+                candidate, plans=plans, requests_by_student=requests_by_student,
+                fare_cents_per_student=300,
+            )
+            return PairOutcome(600, 0, utility, itinerary_seconds=elapsed)
+
         if candidate.transport_mode == "taxi":
             fares = candidate.taxi_shares_cents
             if fares is None:
@@ -98,6 +119,11 @@ def compare_matchers(
         label: evaluate_matching(matches, requests_by_student, pair_outcome=outcome)
         for label, matches in matchings.items()
     }
+    if show_routes and plans is not None:
+        for label, matches in matchings.items():
+            print(f"{label}: {len(matches)} selected trips")
+            for candidate in sorted(matches, key=lambda pair: pair.student_ids):
+                print_routed_match(candidate, plans[candidate], requests_by_student)
     return metrics, views
 
 
@@ -131,16 +157,28 @@ def describe_averages(metrics: MatchingMetrics) -> str:
 
 
 # Generate a fresh batch per trial and pool the results for each matcher.
-def run_trials(*, students: int, trials: int, seed: int | None) -> dict[str, MatchingMetrics]:
+def run_trials(
+    *, students: int, trials: int, seed: int | None,
+    route: Router | None = None, start: datetime = datetime(2026, 11, 22, 20),
+    pickup_radius_m: int = 500, show_routes: bool = False,
+) -> dict[str, MatchingMetrics]:
     """Print the comparison and return pooled metrics keyed by matcher name."""
     if trials < 1:
         raise ValueError("Trial count must be positive.")
 
     random = Random(seed)
     results: dict[str, list[MatchingMetrics]] = {}
-    for _ in range(trials):
-        requests, quotes = synthetic_scenario(students, random.getrandbits(64))
-        metrics, _ = compare_matchers(requests, quotes)
+    for trial in range(trials):
+        trial_seed = seed if trials == 1 and seed is not None else random.getrandbits(64)
+        requests, quotes = synthetic_scenario(students, trial_seed, start)
+        plans = None
+        if route is not None:
+            plans = routed_options(requests, route, stations=(STATION,), pickup_radius_m=pickup_radius_m)
+            print(f"Trial {trial + 1}: {len(requests)} requests, {len(plans)} routed transit options")
+        metrics, _ = compare_matchers(
+            requests, quotes, plans=plans, pickup_radius_m=pickup_radius_m,
+            show_routes=show_routes and trial == 0,
+        )
         for label, summary in metrics.items():
             results.setdefault(label, []).append(summary)
 
@@ -217,12 +255,33 @@ if __name__ == "__main__":
     parser.add_argument("--students", type=int, help="Generate a small batch of this size.")
     parser.add_argument("--seed", type=int, help="Make generated requests reproducible.")
     parser.add_argument("--trials", type=int, help="Compare the algorithms across this many batches.")
+    parser.add_argument("--routing", choices=("estimated", "prim"), default="estimated")
+    parser.add_argument("--start", type=datetime.fromisoformat, help="Paris time anchoring the survey departure bands (normally 20:00).")
+    parser.add_argument("--pickup-radius", type=int, choices=(200, 500, 1000), default=500)
+    parser.add_argument("--show-routes", action="store_true", help="Show selected transit legs and solo comparisons for the first trial.")
     args = parser.parse_args()
     if args.students is not None and args.students < 0:
         parser.error("--students must be nonnegative")
-    if args.trials is not None:
-        if args.trials < 1 or args.students is None:
-            parser.error("--trials requires a positive trial count and --students")
-        run_trials(students=args.students, trials=args.trials, seed=args.seed)
-    else:
+    if args.trials is not None and (args.trials < 1 or args.students is None):
+        parser.error("--trials requires a positive trial count and --students")
+    route = None
+    if args.routing == "prim":
+        token = getenv("PRIM_API_KEY")
+        if not token or args.start is None or args.students is None:
+            parser.error("PRIM routing requires PRIM_API_KEY, --start, and --students.")
+        route = partial(prim_route, token=token)
+    if args.show_routes and route is None:
+        parser.error("--show-routes requires --routing prim")
+    if (args.trials is None and route is None and args.start is None and args.pickup_radius == 500):
         run_demo(students=args.students, seed=42 if args.seed is None else args.seed)
+    elif args.students is not None:
+        try:
+            run_trials(
+                students=args.students, trials=args.trials or 1, seed=args.seed,
+                route=route, start=args.start or datetime(2026, 11, 22, 20),
+                pickup_radius_m=args.pickup_radius, show_routes=args.show_routes,
+            )
+        except (RuntimeError, ValueError) as error:
+            parser.exit(1, f"{error}\n")
+    else:
+        run_demo()

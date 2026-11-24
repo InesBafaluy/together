@@ -1,7 +1,7 @@
 """Compare matchers on one small batch of PRIM-routed campus transit trips."""
 
 from argparse import ArgumentParser
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from functools import partial
 from os import getenv
@@ -9,7 +9,8 @@ from os import getenv
 from matching.greedy import greedy_match
 from matching.lexicographic import lexicographic_match
 from matching.max_coverage import max_coverage_match
-from model.meeting_points import MeetingPoint
+from model.candidates import CandidatePair
+from model.meeting_points import MeetingPlan, MeetingPoint
 from model.prim import prim_route
 from model.routed_candidates import routed_options
 from model.routing import Router
@@ -47,28 +48,34 @@ def run_batch(requests: Sequence[TripRequest], route: Router, *, pickup_radius_m
     ):
         print(f"{label}: {2 * len(matches)}/{len(requests)} students matched")
         for candidate in matches:
-            plan = options[candidate]
-            shared = plan.comparison.shared
-            print(f"  {' + '.join(candidate.student_ids)} via {plan.point.name}")
-            deadline = min(by_student[student].latest_departure for student in candidate.student_ids)
-            print(f"  Wait alone: {plan.solo_wait.total_seconds() / 60:.1f} min")
-            print(f"  Shared boarding deadline: {deadline:%H:%M:%S}")
-            print(f"  Shared arrival: {shared.arrival:%Y-%m-%d %H:%M:%S}")
-            print_transit_legs(shared)
-            for student, walk, solo in zip(
-                candidate.student_ids, plan.comparison.walks, plan.comparison.solo
-            ):
-                ready = by_student[student].earliest_departure
-                shared_minutes = (shared.arrival - ready).total_seconds() / 60
-                walk_minutes = (walk.arrival - walk.departure).total_seconds() / 60
-                solo_summary = "no solo transit found"
-                if solo is not None:
-                    solo_minutes = (solo.arrival - ready).total_seconds() / 60
-                    solo_summary = (
-                        f"solo arrival {solo.arrival:%H:%M:%S}, "
-                        f"shared minus solo {shared_minutes - solo_minutes:+.1f} min"
-                    )
-                print(f"    {student}: walk {walk_minutes:.1f} min, {solo_summary}")
+            print_routed_match(candidate, options[candidate], by_student)
+
+
+# Display one selected route, including each student's comparison with going alone.
+def print_routed_match(
+    candidate: CandidatePair, plan: MeetingPlan, by_student: Mapping[str, TripRequest],
+) -> None:
+    shared = plan.comparison.shared
+    print(f"  {' + '.join(candidate.student_ids)} via {plan.point.name}")
+    deadline = min(by_student[student].latest_departure for student in candidate.student_ids)
+    print(f"  Wait alone: {plan.solo_wait.total_seconds() / 60:.1f} min")
+    print(f"  Shared boarding deadline: {deadline:%H:%M:%S}")
+    print(f"  Shared arrival: {shared.arrival:%Y-%m-%d %H:%M:%S}")
+    print_transit_legs(shared)
+    for student, walk, solo in zip(
+        candidate.student_ids, plan.comparison.walks, plan.comparison.solo
+    ):
+        ready = by_student[student].earliest_departure
+        shared_minutes = (shared.arrival - ready).total_seconds() / 60
+        walk_minutes = (walk.arrival - walk.departure).total_seconds() / 60
+        solo_summary = "no solo transit found"
+        if solo is not None:
+            solo_minutes = (solo.arrival - ready).total_seconds() / 60
+            solo_summary = (
+                f"solo arrival {solo.arrival:%H:%M:%S}, "
+                f"shared minus solo {shared_minutes - solo_minutes:+.1f} min"
+            )
+        print(f"    {student}: walk {walk_minutes:.1f} min, {solo_summary}")
 
 
 # Generate closely spaced requests so the live demo can expose competing matches.

@@ -28,6 +28,7 @@ class PairOutcome:
     fare_cents: int
     ride_minutes: int
     utility_score: int
+    itinerary_seconds: int | None = None
 
 
 # Measure how many students were matched and how long they waited.
@@ -52,8 +53,10 @@ def evaluate_matching(
         total_walk_seconds += walk_seconds
         if pair_outcome is not None:
             outcome = pair_outcome(pair)
-            total_itinerary_seconds += wait_seconds + walk_seconds
-            total_itinerary_seconds += 60 * outcome.ride_minutes
+            itinerary_seconds = outcome.itinerary_seconds
+            if itinerary_seconds is None:
+                itinerary_seconds = wait_seconds + walk_seconds + 60 * outcome.ride_minutes
+            total_itinerary_seconds += itinerary_seconds
             total_fare_cents += outcome.fare_cents
             total_utility_score += outcome.utility_score
 

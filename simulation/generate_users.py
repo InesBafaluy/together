@@ -25,14 +25,15 @@ def draw_taxi_budget(random: Random, centre: float, spread: float) -> int:
 
 
 # Sample fictional origins, departure times, and travel limits reproducibly.
-def generate_requests(count: int, *, seed: int) -> list[TripRequest]:
+def generate_requests(
+    count: int, *, seed: int, start: datetime = datetime(2026, 11, 22, 20),
+    campus: Coordinates = Coordinates(48.71093, 2.21386),
+) -> list[TripRequest]:
     """Generate one small batch with a shared campus destination."""
     if count < 0:
         raise ValueError("Request count must be nonnegative.")
 
     random = Random(seed)
-    start = datetime(2026, 11, 22, 20)
-    campus = Coordinates(latitude=48.71, longitude=2.21)
     prices = [
         price for price, frequency in config.TAXI_BUDGET_COUNTS_EUROS.items()
         for _ in range(frequency)
