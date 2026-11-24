@@ -35,6 +35,19 @@ class MeetingPlan:
 CATALOG_PATH = Path(__file__).resolve().parents[1] / "data" / "meeting_venues.csv"
 
 
+# Build the geographic halfway point as a fallback meetup.
+def halfway_point(first: TripRequest, second: TripRequest) -> MeetingPoint:
+    longitude_gap = (second.origin.longitude - first.origin.longitude + 180) % 360 - 180
+    return MeetingPoint(
+        "Halfway point (public access unverified)",
+        Coordinates(
+            (first.origin.latitude + second.origin.latitude) / 2,
+            (first.origin.longitude + longitude_gap / 2 + 180) % 360 - 180,
+        ),
+        is_midpoint=True,
+    )
+
+
 # Load the venues that have coordinates and retain their published opening hours.
 def load_meeting_venues(path: Path = CATALOG_PATH) -> list[MeetingPoint]:
     points = []

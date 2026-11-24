@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import timedelta
 
 from .candidates import CandidatePair
+from .meeting_points import MeetingPlan
 from .users import TripRequest
 
 
@@ -55,3 +56,28 @@ def trip_utility_score(
     # Walking is travel time and uses the same per-minute weight as the ride.
     total_cost += sum(candidate.pickup_walk_seconds) * travel_cents_per_minute
     return -total_cost
+
+
+# Score a routed transit trip using the full elapsed time and an extra solo-wait penalty.
+def routed_transit_score(
+    candidate: CandidatePair,
+    *,
+    plans: Mapping[CandidatePair, MeetingPlan],
+    requests_by_student: Mapping[str, TripRequest],
+    fare_cents_per_student: int,
+    elapsed_cents_per_minute: int = 25,
+    solo_wait_premium_cents_per_minute: int = 25,
+) -> int:
+    """Return negative generalized cost in units of one sixtieth of a cent."""
+    plan = plans[candidate]
+    elapsed_seconds = sum(
+        (plan.comparison.shared.arrival - requests_by_student[student].earliest_departure)
+        // timedelta(seconds=1)
+        for student in candidate.student_ids
+    )
+    solo_wait_seconds = plan.solo_wait // timedelta(seconds=1)
+    return -(
+        len(candidate.student_ids) * fare_cents_per_student * 60
+        + elapsed_cents_per_minute * elapsed_seconds
+        + solo_wait_premium_cents_per_minute * solo_wait_seconds
+    )

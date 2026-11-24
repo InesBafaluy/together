@@ -4,14 +4,31 @@ from argparse import ArgumentParser
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from functools import partial
+from json import dumps
 from os import getenv
+from urllib.parse import urlencode
 
-from model.meeting_points import MeetingPlan, MeetingPoint, choose_meeting_point, nearby_venues
+from model.meeting_points import MeetingPlan, MeetingPoint, choose_meeting_point, halfway_point, nearby_venues
 from model.prim import prim_route
 from model.routing import Route
 from model.users import Coordinates, TripRequest
 
 from .config import STATION_MEETING_LIMIT_M
+
+
+# Build an Uber handoff link from the demo's fictional trip coordinates.
+def uber_link(student: TripRequest, client_id: str | None = None) -> str:
+    params = {
+        "pickup": dumps({"latitude": student.origin.latitude, "longitude": student.origin.longitude}),
+        "drop[0]": dumps({
+            "latitude": student.destination.latitude,
+            "longitude": student.destination.longitude,
+            "addressLine1": "École Polytechnique – Résidence Schaeffer, Building 80",
+        }),
+    }
+    if client_id:
+        params["client_id"] = client_id
+    return f"https://m.uber.com/looking?{urlencode(params)}"
 
 
 # Print the services in boarding order so solo and shared trips can be compared.
@@ -47,15 +64,7 @@ def run_demo(
             ),
             *nearby_venues(first, second),
         ]
-    # These fictional origins are both in Paris, so a coordinate midpoint suffices.
-    midpoint = MeetingPoint(
-        "Halfway point (public access unverified)",
-        Coordinates(
-            (first.origin.latitude + second.origin.latitude) / 2,
-            (first.origin.longitude + second.origin.longitude) / 2,
-        ),
-        is_midpoint=True,
-    )
+    midpoint = halfway_point(first, second)
     route = partial(prim_route, token=token)
     rejections: list[tuple[str, str]] = []
     options: list[MeetingPlan] = []
@@ -91,9 +100,19 @@ def run_demo(
             print(f"Student {student.student_id}, solo from {student.earliest_departure:%H:%M:%S}")
             if solo is None:
                 print("  PRIM returned no solo transit itinerary.")
-                continue
-            print(f"  Arrival: {solo.arrival:%Y-%m-%d %H:%M:%S}")
-            print_transit_legs(solo)
+            else:
+                if solo.first_boarding is not None and solo.first_boarding > student.latest_departure:
+                    print(
+                        f"  Later transit option. Boarding exceeds the student's "
+                        f"{student.latest_departure:%H:%M:%S} deadline."
+                    )
+                print(f"  Arrival: {solo.arrival:%Y-%m-%d %H:%M:%S}")
+                print_transit_legs(solo)
+            if solo is None or (
+                solo.first_boarding is not None and solo.first_boarding > student.latest_departure
+            ):
+                print("  If willing to take a taxi, check availability and fare in Uber:")
+                print(f"  {uber_link(student, getenv('UBER_CLIENT_ID'))}")
         return
 
     result = plan.comparison
