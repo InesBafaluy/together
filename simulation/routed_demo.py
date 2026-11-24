@@ -1,0 +1,69 @@
+"""Compare two solo journeys with one routed, shared transit trip."""
+
+from argparse import ArgumentParser
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from functools import partial
+from os import getenv
+
+from model.meeting_points import MeetingPoint, choose_meeting_point
+from model.prim import prim_route
+from model.users import Coordinates, TripRequest
+
+
+# Route fictional students via the same meeting point and print their time differences.
+def run_demo(
+    ready: datetime, token: str, points: Sequence[MeetingPoint] | None = None
+) -> None:
+    # Example coordinates in central Paris, near Saint-Michel–Notre-Dame.
+    if points is None:
+        points = (MeetingPoint("Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443)),)
+    campus = Coordinates(48.7138, 2.2107)
+    first = TripRequest(
+        "A", Coordinates(48.8527, 2.3432), campus, ready,
+        ready + timedelta(minutes=30), ("public_transport",), None, 500,
+    )
+    second_ready = ready + timedelta(minutes=4)
+    second = TripRequest(
+        "B", Coordinates(48.8541, 2.3451), campus, second_ready,
+        second_ready + timedelta(minutes=30), ("public_transport",), None, 500,
+    )
+    plan = choose_meeting_point(first, second, points, partial(prim_route, token=token))
+    if plan is None:
+        print("None of the supplied meeting points meets both students' limits.")
+        return
+
+    result = plan.comparison
+    print(f"Meeting point: {plan.point.name}")
+    print(f"Estimated wait alone before both arrive: {plan.solo_wait.total_seconds() / 60:.1f} min")
+    print(f"Shared arrival: {result.shared.arrival:%Y-%m-%d %H:%M}")
+    for student, walk, solo in zip((first, second), result.walks, result.solo):
+        shared_minutes = (result.shared.arrival - student.earliest_departure).total_seconds() / 60
+        walk_minutes = (walk.arrival - walk.departure).total_seconds() / 60
+        print(f"{student.student_id}: walk {walk_minutes:.1f} min, shared {shared_minutes:.1f} min")
+        if solo is None:
+            print("  No solo transit itinerary available.")
+            continue
+        solo_minutes = (solo.arrival - student.earliest_departure).total_seconds() / 60
+        print(f"  Solo {solo_minutes:.1f} min, shared minus solo {shared_minutes - solo_minutes:+.1f} min")
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("ready", help="Local Paris date/time, e.g. YYYY-MM-DDTHH:MM")
+    parser.add_argument(
+        "--meeting-point", action="append", nargs=3, metavar=("NAME", "LAT", "LON"),
+        help="Add a public meeting spot. Repeat to compare multiple spots.",
+    )
+    args = parser.parse_args()
+    token = getenv("PRIM_API_KEY")
+    if not token:
+        parser.error("Set PRIM_API_KEY to your PRIM token.")
+    try:
+        points = [
+            MeetingPoint(name, Coordinates(float(lat), float(lon)))
+            for name, lat, lon in (args.meeting_point or [])
+        ]
+        run_demo(datetime.fromisoformat(args.ready), token, points or None)
+    except (ValueError, RuntimeError) as error:
+        parser.exit(1, f"{error}\n")
