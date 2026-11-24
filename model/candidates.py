@@ -4,14 +4,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import combinations
-from math import asin, ceil, cos, isfinite, radians, sin, sqrt
+from math import ceil, isfinite
 
 from .feasibility import (
     pickup_wait_fits,
     shared_transport_modes,
     taxi_shares_fit_budgets,
 )
-from .users import Coordinates, TripRequest
+from .meeting_points import MeetingPoint, venue_open_for_meetup
+from .users import Coordinates, TripRequest, distance_metres
 
 
 @dataclass(frozen=True)
@@ -26,18 +27,7 @@ class CandidatePair:
     pickup: Coordinates | None = None
     # Walking times follow student_ids in the same order.
     pickup_walk_seconds: tuple[int, int] = (0, 0)
-
-
-# Estimate straight-line distance along the Earth's surface, in metres.
-def distance_metres(first: Coordinates, second: Coordinates) -> float:
-    first_lat = radians(first.latitude)
-    second_lat = radians(second.latitude)
-    longitude_gap = radians(second.longitude - first.longitude)
-    haversine = (
-        sin((second_lat - first_lat) / 2) ** 2
-        + cos(first_lat) * cos(second_lat) * sin(longitude_gap / 2) ** 2
-    )
-    return 2 * 6_371_000 * asin(sqrt(min(1.0, haversine)))
+    pickup_name: str | None = None
 
 
 # Generate one preliminary candidate per pair and common transport mode.
@@ -46,6 +36,7 @@ def generate_candidate_pairs(
     *,
     taxi_fares_cents: Mapping[frozenset[str], int] | None = None,
     pickup_radius_m: float = 500,
+    meeting_points: Sequence[MeetingPoint] = (),
 ) -> list[CandidatePair]:
     """Build options for one request per student, checking taxi quotes if supplied.
 
@@ -77,46 +68,60 @@ def generate_candidate_pairs(
                 (first.origin.longitude + longitude_gap / 2 + 180) % 360 - 180,
             )
 
-        first_walk = distance_metres(first.origin, pickup)
-        second_walk = distance_metres(second.origin, pickup)
-        if (
-            first.max_pickup_walk_m is not None and first_walk > first.max_pickup_walk_m
-        ) or (
-            second.max_pickup_walk_m is not None and second_walk > second.max_pickup_walk_m
-        ):
-            continue
-
-        # Both students must reach the pickup before the first departure deadline.
-        first_seconds, second_seconds = ceil(first_walk / 1.25), ceil(second_walk / 1.25)
-        first_arrival = first.earliest_departure + timedelta(seconds=first_seconds)
-        second_arrival = second.earliest_departure + timedelta(seconds=second_seconds)
-        if not pickup_wait_fits(first, second, first_arrival, second_arrival):
-            continue
-        earliest = max(first_arrival, second_arrival)
-        latest = min(first.latest_departure, second.latest_departure)
-        if earliest > latest:
-            continue
-
-        student_ids = (first.student_id, second.student_id)
-        # Sort the set so the same inputs always produce the same option order.
-        for mode in sorted(shared_transport_modes((first, second))):
-            taxi_shares = None
-            if mode == "taxi" and taxi_fares_cents is not None:
-                # A fare is for the pair, regardless of their order in requests.
-                fare = taxi_fares_cents.get(frozenset(student_ids))
-                if fare is None:
-                    continue
-                split = affordable_equal_taxi_split(first, second, fare)
-                if split is None:
-                    continue
-                taxi_shares = (split[first.student_id], split[second.student_id])
-
-            candidates.append(
-                CandidatePair(
-                    student_ids, (earliest, latest), mode, taxi_shares, pickup,
-                    (first_seconds, second_seconds),
+        # Keep the midpoint as a baseline and try each nearby catalog venue.
+        for point in (MeetingPoint("Halfway point", pickup, is_midpoint=True), *meeting_points):
+            if not point.is_midpoint and any(
+                distance_metres(request.origin, point.coordinates) > min(
+                    pickup_radius_m,
+                    request.max_pickup_walk_m if request.max_pickup_walk_m is not None else pickup_radius_m,
                 )
-            )
+                for request in (first, second)
+            ):
+                continue
+            first_walk = distance_metres(first.origin, point.coordinates)
+            second_walk = distance_metres(second.origin, point.coordinates)
+            if (
+                first.max_pickup_walk_m is not None and first_walk > first.max_pickup_walk_m
+            ) or (
+                second.max_pickup_walk_m is not None and second_walk > second.max_pickup_walk_m
+            ):
+                continue
+
+            # Both students must reach the pickup before the first departure deadline.
+            first_seconds, second_seconds = ceil(first_walk / 1.25), ceil(second_walk / 1.25)
+            first_arrival = first.earliest_departure + timedelta(seconds=first_seconds)
+            second_arrival = second.earliest_departure + timedelta(seconds=second_seconds)
+            if not pickup_wait_fits(first, second, first_arrival, second_arrival):
+                continue
+            if point.hours is not None and not venue_open_for_meetup(
+                point.hours, first_arrival, second_arrival
+            ):
+                continue
+            earliest = max(first_arrival, second_arrival)
+            latest = min(first.latest_departure, second.latest_departure)
+            if earliest > latest:
+                continue
+
+            student_ids = (first.student_id, second.student_id)
+            # Sort the set so the same inputs always produce the same option order.
+            for mode in sorted(shared_transport_modes((first, second))):
+                taxi_shares = None
+                if mode == "taxi" and taxi_fares_cents is not None:
+                    # A fare is for the pair, regardless of their order in requests.
+                    fare = taxi_fares_cents.get(frozenset(student_ids))
+                    if fare is None:
+                        continue
+                    split = affordable_equal_taxi_split(first, second, fare)
+                    if split is None:
+                        continue
+                    taxi_shares = (split[first.student_id], split[second.student_id])
+
+                candidates.append(
+                    CandidatePair(
+                        student_ids, (earliest, latest), mode, taxi_shares, point.coordinates,
+                        (first_seconds, second_seconds), None if point.is_midpoint else point.name,
+                    )
+                )
 
     return candidates
 

@@ -2,11 +2,14 @@
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import timedelta
+from csv import DictReader
+from datetime import datetime, time, timedelta
 from functools import cache, partial
+from pathlib import Path
+
 
 from .routing import RoutedComparison, Router, compare_transit_pair
-from .users import Coordinates, TripRequest
+from .users import Coordinates, TripRequest, distance_metres
 
 
 @dataclass(frozen=True)
@@ -16,6 +19,8 @@ class MeetingPoint:
     name: str
     coordinates: Coordinates
     is_station: bool = False
+    is_midpoint: bool = False
+    hours: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -27,6 +32,53 @@ class MeetingPlan:
     solo_wait: timedelta
 
 
+CATALOG_PATH = Path(__file__).resolve().parents[1] / "data" / "meeting_venues.csv"
+
+
+# Load the venues that have coordinates and retain their published opening hours.
+def load_meeting_venues(path: Path = CATALOG_PATH) -> list[MeetingPoint]:
+    points = []
+    with path.open(encoding="utf-8", newline="") as file:
+        for row in DictReader(file):
+            if not row["latitude"] or not row["longitude"]:
+                continue
+            coordinates = Coordinates(float(row["latitude"]), float(row["longitude"]))
+            hours = tuple(row[day] for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun"))
+            points.append(MeetingPoint(row["name"], coordinates, hours=hours))
+    return points
+
+
+# Shortlist venues before making any routing requests.
+def nearby_venues(first: TripRequest, second: TripRequest) -> list[MeetingPoint]:
+    return [
+        point for point in load_meeting_venues()
+        if all(
+            request.max_pickup_walk_m is None
+            or distance_metres(request.origin, point.coordinates) <= request.max_pickup_walk_m
+            for request in (first, second)
+        )
+    ]
+
+
+# Check that both arrivals fit inside one published opening interval.
+def venue_open_for_meetup(
+    hours: tuple[str, ...], first_arrival: datetime, second_arrival: datetime,
+) -> bool:
+    earlier, later = sorted((first_arrival, second_arrival))
+    for date in (earlier.date(), earlier.date() - timedelta(days=1)):
+        interval = hours[date.weekday()]
+        if not interval or interval == "closed":
+            continue
+        opens, closes = (time.fromisoformat(value) for value in interval.split("-"))
+        start = datetime.combine(date, opens)
+        end = datetime.combine(date, closes)
+        if end <= start:
+            end += timedelta(days=1)
+        if start <= earlier and later < end:
+            return True
+    return False
+
+
 # Find the feasible location with the shortest estimated wait alone.
 def choose_meeting_point(
     first: TripRequest,
@@ -36,6 +88,7 @@ def choose_meeting_point(
     *,
     station_limit_m: int = 200,
     on_rejection: Callable[[MeetingPoint, str], None] | None = None,
+    on_feasible: Callable[[MeetingPlan], None] | None = None,
 ) -> MeetingPlan | None:
     """Break ties in time spent alone by choosing the earlier shared arrival."""
     # Both solo routes are identical across points, so reuse their results.
@@ -51,6 +104,12 @@ def choose_meeting_point(
             continue
 
         first_walk, second_walk = comparison.walks
+        if point.hours is not None and not venue_open_for_meetup(
+            point.hours, first_walk.arrival, second_walk.arrival
+        ):
+            if on_rejection is not None:
+                on_rejection(point, "Published hours do not cover both students’ arrivals.")
+            continue
         if point.is_station and any(
             walk.distance_m is None or walk.distance_m > station_limit_m
             for walk in comparison.walks
@@ -64,8 +123,10 @@ def choose_meeting_point(
             continue
         solo_wait = abs(first_walk.arrival - second_walk.arrival)
         plan = MeetingPlan(point, comparison, solo_wait)
-        # Prefer a usable nearby station. Otherwise compare supplied public spots.
-        rank = (not point.is_station, solo_wait, comparison.shared.arrival)
+        if on_feasible is not None:
+            on_feasible(plan)
+        # Prefer nearby stations, then public venues, then the unverified midpoint.
+        rank = (point.is_midpoint, not point.is_station, solo_wait, comparison.shared.arrival)
         if best_rank is None or rank < best_rank:
             best = plan
             best_rank = rank

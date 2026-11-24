@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from math import asin, cos, radians, sin, sqrt
 
 
 @dataclass(frozen=True)
@@ -72,3 +73,15 @@ class TripRequest:
             type(self.max_taxi_share_cents) is not int or self.max_taxi_share_cents < 0
         ):
             raise ValueError("Taxi budget must be a nonnegative integer in cents.")
+
+
+# Estimate straight-line distance along the Earth's surface, in metres.
+def distance_metres(first: Coordinates, second: Coordinates) -> float:
+    first_lat = radians(first.latitude)
+    second_lat = radians(second.latitude)
+    longitude_gap = radians(second.longitude - first.longitude)
+    haversine = (
+        sin((second_lat - first_lat) / 2) ** 2
+        + cos(first_lat) * cos(second_lat) * sin(longitude_gap / 2) ** 2
+    )
+    return 2 * 6_371_000 * asin(sqrt(min(1.0, haversine)))

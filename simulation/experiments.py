@@ -10,6 +10,7 @@ from app.recommendations import StudentOptions, build_student_options
 from matching.greedy import greedy_match
 from matching.max_coverage import max_coverage_match
 from model.candidates import CandidatePair, generate_candidate_pairs
+from model.meeting_points import load_meeting_venues
 from model.users import Coordinates, TripRequest
 from model.utility import trip_utility_score
 
@@ -26,8 +27,9 @@ def describe_trip(candidate: CandidatePair, request: TripRequest) -> str:
     # Waiting starts when the student reaches the pickup.
     arrival = request.earliest_departure + timedelta(seconds=walk_seconds)
     wait_seconds = (start - arrival) // timedelta(seconds=1)
+    pickup = f" via {candidate.pickup_name}" if candidate.pickup_name else ""
     return (
-        f"{first}+{second} by {candidate.transport_mode} "
+        f"{first}+{second} by {candidate.transport_mode}{pickup} "
         f"({start:%H:%M:%S}–{end:%H:%M:%S}), "
         f"walk {walk_seconds}s, wait {wait_seconds}s"
     )
@@ -50,7 +52,9 @@ def synthetic_scenario(
 def compare_matchers(
     requests: list[TripRequest], quotes: dict[frozenset[str], int]
 ) -> tuple[dict[str, MatchingMetrics], dict[str, StudentOptions]]:
-    candidates = generate_candidate_pairs(requests, taxi_fares_cents=quotes)
+    candidates = generate_candidate_pairs(
+        requests, taxi_fares_cents=quotes, meeting_points=load_meeting_venues(),
+    )
     requests_by_student = {request.student_id: request for request in requests}
 
     # Use the same fictional fare and ride time for the objective and metrics.

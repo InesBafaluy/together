@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from functools import partial
 from os import getenv
 
-from model.meeting_points import MeetingPoint, choose_meeting_point
+from model.meeting_points import MeetingPlan, MeetingPoint, choose_meeting_point, nearby_venues
 from model.prim import prim_route
 from model.routing import Route
 from model.users import Coordinates, TripRequest
@@ -28,12 +28,6 @@ def print_transit_legs(route: Route) -> None:
 def run_demo(
     ready: datetime, token: str, points: Sequence[MeetingPoint] | None = None
 ) -> None:
-    # Example coordinates in central Paris, near Saint-Michel–Notre-Dame.
-    if points is None:
-        points = (MeetingPoint(
-            "Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443),
-            is_station=True,
-        ),)
     # Use the mapped location of Résidence Schaeffer, Building 80.
     campus = Coordinates(latitude=48.71093, longitude=2.21386)
     first = TripRequest(
@@ -45,23 +39,53 @@ def run_demo(
         "B", Coordinates(48.8541, 2.3451), campus, second_ready,
         second_ready + timedelta(minutes=30), ("public_transport",), None, 500,
     )
+    if points is None:
+        points = [
+            MeetingPoint(
+                "Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443),
+                is_station=True,
+            ),
+            *nearby_venues(first, second),
+        ]
+    # These fictional origins are both in Paris, so a coordinate midpoint suffices.
+    midpoint = MeetingPoint(
+        "Halfway point (public access unverified)",
+        Coordinates(
+            (first.origin.latitude + second.origin.latitude) / 2,
+            (first.origin.longitude + second.origin.longitude) / 2,
+        ),
+        is_midpoint=True,
+    )
     route = partial(prim_route, token=token)
     rejections: list[tuple[str, str]] = []
+    options: list[MeetingPlan] = []
 
     # Collect the rejection reason for each meeting point.
     def record_rejection(point: MeetingPoint, reason: str) -> None:
         rejections.append((point.name, reason))
 
     plan = choose_meeting_point(
-        first, second, points, route,
+        first, second, (*points, midpoint), route,
         station_limit_m=STATION_MEETING_LIMIT_M,
         on_rejection=record_rejection,
+        on_feasible=options.append,
     )
     print("Destination: École Polytechnique, Résidence Schaeffer, Building 80")
+    print("Meeting-point comparison:")
+    for option in options:
+        walks = ", ".join(
+            f"{(walk.arrival - walk.departure).total_seconds() / 60:.1f} min"
+            for walk in option.comparison.walks
+        )
+        print(
+            f"  {option.point.name}: walks A/B {walks}, "
+            f"wait alone {option.solo_wait.total_seconds() / 60:.1f} min, "
+            f"campus arrival {option.comparison.shared.arrival:%H:%M:%S}"
+        )
+    for name, reason in rejections:
+        print(f"  {name}: rejected. {reason}")
     if plan is None:
-        print("None of the supplied meeting points meets both students' limits.")
-        for name, reason in rejections:
-            print(f"  {name}: {reason}")
+        print("No meeting point meets both students' limits.")
         for student in (first, second):
             solo = route(student.origin, student.destination, student.earliest_departure, "transit")
             print(f"Student {student.student_id}, solo from {student.earliest_departure:%H:%M:%S}")
