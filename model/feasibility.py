@@ -1,9 +1,21 @@
 """Check the hard constraints for a proposed shared trip."""
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .users import TripRequest
+
+
+# Check only the time each student waits at the pickup before the other arrives.
+def pickup_wait_fits(
+    first: TripRequest, second: TripRequest, first_arrival: datetime, second_arrival: datetime,
+) -> bool:
+    together = max(first_arrival, second_arrival)
+    return all(
+        request.max_pickup_wait_seconds is None
+        or together - arrival <= timedelta(seconds=request.max_pickup_wait_seconds)
+        for request, arrival in ((first, first_arrival), (second, second_arrival))
+    )
 
 
 # Find the range of times when everyone in the group can leave.

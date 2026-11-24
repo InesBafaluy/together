@@ -10,6 +10,8 @@ from model.meeting_points import MeetingPoint, choose_meeting_point
 from model.prim import prim_route
 from model.users import Coordinates, TripRequest
 
+from .config import STATION_MEETING_LIMIT_M
+
 
 # Route fictional students via the same meeting point and print their time differences.
 def run_demo(
@@ -17,7 +19,10 @@ def run_demo(
 ) -> None:
     # Example coordinates in central Paris, near Saint-Michel–Notre-Dame.
     if points is None:
-        points = (MeetingPoint("Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443)),)
+        points = (MeetingPoint(
+            "Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443),
+            is_station=True,
+        ),)
     campus = Coordinates(48.7138, 2.2107)
     first = TripRequest(
         "A", Coordinates(48.8527, 2.3432), campus, ready,
@@ -28,7 +33,10 @@ def run_demo(
         "B", Coordinates(48.8541, 2.3451), campus, second_ready,
         second_ready + timedelta(minutes=30), ("public_transport",), None, 500,
     )
-    plan = choose_meeting_point(first, second, points, partial(prim_route, token=token))
+    plan = choose_meeting_point(
+        first, second, points, partial(prim_route, token=token),
+        station_limit_m=STATION_MEETING_LIMIT_M,
+    )
     if plan is None:
         print("None of the supplied meeting points meets both students' limits.")
         return
@@ -55,6 +63,10 @@ if __name__ == "__main__":
         "--meeting-point", action="append", nargs=3, metavar=("NAME", "LAT", "LON"),
         help="Add a public meeting spot. Repeat to compare multiple spots.",
     )
+    parser.add_argument(
+        "--station", action="append", nargs=3, metavar=("NAME", "LAT", "LON"),
+        help="Add a station entrance or bus stop subject to the station walking limit.",
+    )
     args = parser.parse_args()
     token = getenv("PRIM_API_KEY")
     if not token:
@@ -64,6 +76,10 @@ if __name__ == "__main__":
             MeetingPoint(name, Coordinates(float(lat), float(lon)))
             for name, lat, lon in (args.meeting_point or [])
         ]
+        points.extend(
+            MeetingPoint(name, Coordinates(float(lat), float(lon)), is_station=True)
+            for name, lat, lon in (args.station or [])
+        )
         run_demo(datetime.fromisoformat(args.ready), token, points or None)
     except (ValueError, RuntimeError) as error:
         parser.exit(1, f"{error}\n")

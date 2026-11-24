@@ -45,12 +45,19 @@ class TripRequest:
 
     # Optional personal limit for walking to the shared pickup, in metres.
     max_pickup_walk_m: int | None = None
+    # Time spent alone at the pickup and extra time caused by a route detour.
+    max_pickup_wait_seconds: int | None = None
+    max_detour_minutes: int | None = None
 
     # Validate the time window and taxi budget when a request is created.
     def __post_init__(self) -> None:
         """Reject invalid departure windows and inconsistent taxi budgets."""
         if self.latest_departure < self.earliest_departure:
             raise ValueError("Latest departure must be at or after earliest departure.")
+
+        for limit in (self.max_pickup_wait_seconds, self.max_detour_minutes):
+            if limit is not None and (type(limit) is not int or limit < 0):
+                raise ValueError("Wait and detour limits must be nonnegative integers.")
 
         if self.max_pickup_walk_m is not None and (
             type(self.max_pickup_walk_m) is not int or self.max_pickup_walk_m < 0

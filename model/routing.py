@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from .feasibility import pickup_wait_fits
 from .users import Coordinates, TripRequest
 
 
@@ -43,6 +44,8 @@ def compare_transit_pair(
     first_walk = route(first.origin, pickup, first.earliest_departure, "walk", None)
     second_walk = route(second.origin, pickup, second.earliest_departure, "walk", None)
     if first_walk is None or second_walk is None:
+        return None
+    if not pickup_wait_fits(first, second, first_walk.arrival, second_walk.arrival):
         return None
 
     for request, walk in ((first, first_walk), (second, second_walk)):

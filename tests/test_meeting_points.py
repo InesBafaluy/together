@@ -1,6 +1,7 @@
 """Test meeting-point selection with predictable walking and transit times."""
 
 from datetime import datetime, timedelta
+from dataclasses import replace
 from functools import partial
 from unittest import TestCase
 
@@ -79,3 +80,22 @@ class MeetingPointTests(TestCase):
         self.assertIsNone(
             choose_meeting_point(self.first, self.second, [], self.fake_route)
         )
+
+    # A station at the threshold wins, but a longer walk needs a public fallback.
+    def test_station_distance_threshold(self):
+        points = [replace(self.points[0], is_station=True), self.points[1]]
+        nearby = choose_meeting_point(self.first, self.second, points, self.fake_route)
+        self.assertEqual(nearby.point, points[0])
+        route = partial(self.fake_route, walk_distance=201)
+        fallback = choose_meeting_point(self.first, self.second, points, route)
+        self.assertEqual(fallback.point, points[1])
+
+    # Only the early arrival uses their solo wait allowance.
+    def test_pickup_wait_limit(self):
+        first = replace(self.first, max_pickup_wait_seconds=60)
+        second = replace(self.second, max_pickup_wait_seconds=0)
+        self.assertIsNone(
+            choose_meeting_point(first, second, self.points[:1], self.fake_route)
+        )
+        plan = choose_meeting_point(first, second, self.points, self.fake_route)
+        self.assertEqual(plan.point, self.points[1])

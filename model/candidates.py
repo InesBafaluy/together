@@ -7,6 +7,7 @@ from itertools import combinations
 from math import asin, ceil, cos, isfinite, radians, sin, sqrt
 
 from .feasibility import (
+    pickup_wait_fits,
     shared_transport_modes,
     taxi_shares_fit_budgets,
 )
@@ -87,10 +88,11 @@ def generate_candidate_pairs(
 
         # Both students must reach the pickup before the first departure deadline.
         first_seconds, second_seconds = ceil(first_walk / 1.25), ceil(second_walk / 1.25)
-        earliest = max(
-            first.earliest_departure + timedelta(seconds=first_seconds),
-            second.earliest_departure + timedelta(seconds=second_seconds),
-        )
+        first_arrival = first.earliest_departure + timedelta(seconds=first_seconds)
+        second_arrival = second.earliest_departure + timedelta(seconds=second_seconds)
+        if not pickup_wait_fits(first, second, first_arrival, second_arrival):
+            continue
+        earliest = max(first_arrival, second_arrival)
         latest = min(first.latest_departure, second.latest_departure)
         if earliest > latest:
             continue
