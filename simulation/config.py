@@ -38,6 +38,10 @@ MAX_DETOUR_COUNTS_MINUTES = {0: 1, 5: 2, 10: 8, 15: 6, 20: 2, 25: 1}
 
 # The boarding deadline is separate from the limit on waiting alone at a pickup.
 BOARDING_WINDOW_MINUTES = 30
+# Scenario assumption. Set to zero to make all generated departures exact.
+WALK_DEPARTURE_FLEX_MINUTES = 5
+# Personal walking cap, independent of the radius between the two origins.
+MAX_PICKUP_WALK_M = 500
 STATION_MEETING_LIMIT_M = 200
 
 # Fictional taxi rates for the simulation, in cents. Duration is in-vehicle time.

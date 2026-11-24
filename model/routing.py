@@ -1,10 +1,10 @@
 """Compare solo and shared journeys using a routing provider."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 
-from .feasibility import pickup_wait_fits
+from .feasibility import pickup_wait_fits, schedule_pickup_walks
 from .users import Coordinates, TripRequest
 
 
@@ -45,6 +45,14 @@ class RoutedComparison:
     shared: Route
 
 
+# Measure added journey time without including either student's wait before the meetup.
+def travel_detour(request: TripRequest, walk: Route, shared: Route, solo: Route,
+                  meetup: datetime) -> timedelta:
+    shared_travel = walk.arrival - walk.departure + (shared.arrival - meetup)
+    solo_travel = solo.arrival - request.earliest_departure
+    return max(timedelta(), shared_travel - solo_travel)
+
+
 # Route both students to a meeting point, then check the first shared transit service.
 def compare_transit_pair(
     first: TripRequest, second: TripRequest, pickup: Coordinates, route: Router,
@@ -68,9 +76,19 @@ def compare_transit_pair(
     if first_walk is None or second_walk is None:
         missing = first if first_walk is None else second
         return reject(f"PRIM found no walk to this point for student {missing.student_id}.")
+    # Treat direct walking durations as constant over the requested start window.
+    first_duration = first_walk.arrival - first_walk.departure
+    second_duration = second_walk.arrival - second_walk.departure
+    first_start, second_start = schedule_pickup_walks(first, second, (first_duration, second_duration))
+    first_walk = replace(first_walk, departure=first_start, arrival=first_start + first_duration)
+    second_walk = replace(second_walk, departure=second_start, arrival=second_start + second_duration)
     if not pickup_wait_fits(first, second, first_walk.arrival, second_walk.arrival):
+        early = first if first_walk.arrival < second_walk.arrival else second
         wait = abs(first_walk.arrival - second_walk.arrival).total_seconds() / 60
-        return reject(f"Estimated wait alone of {wait:.1f} min exceeds the early student’s limit.")
+        return reject(
+            f"Student {early.student_id}: waits alone {wait:.1f} min, "
+            f"personal limit {early.max_pickup_wait_seconds / 60:g} min."
+        )
 
     for request, walk in ((first, first_walk), (second, second_walk)):
         limit = request.max_pickup_walk_m
@@ -84,6 +102,8 @@ def compare_transit_pair(
     if ready_together > deadline:
         return reject(f"Ready together at {ready_together:%H:%M:%S}, after the {deadline:%H:%M:%S} deadline.")
     shared = route(pickup, first.destination, ready_together, mode, deadline)
+    if mode == "taxi" and (shared is None or shared.departure > deadline):
+        return reject(f"No taxi pickup available by the {deadline:%H:%M:%S} deadline.")
     if shared is None or (mode == "transit" and (
         shared.first_boarding is None or shared.first_boarding > deadline
     )):
@@ -102,4 +122,19 @@ def compare_transit_pair(
         route(first.origin, first.destination, first.earliest_departure, mode, None),
         route(second.origin, second.destination, second.earliest_departure, mode, None),
     )
+    # A personal detour cap needs a solo route to verify it for that student.
+    for request, walk, baseline in zip((first, second), (first_walk, second_walk), solo):
+        limit = request.max_detour_minutes
+        if limit is None:
+            continue
+        if baseline is None:
+            return reject(
+                f"Student {request.student_id}: no solo route to verify the {limit} min detour limit."
+            )
+        detour = travel_detour(request, walk, shared, baseline, ready_together)
+        if detour > timedelta(minutes=limit):
+            return reject(
+                f"Student {request.student_id}: detour {detour.total_seconds() / 60:.1f} min, "
+                f"personal limit {limit} min."
+            )
     return RoutedComparison(solo, (first_walk, second_walk), shared)

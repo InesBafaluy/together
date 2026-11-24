@@ -7,7 +7,7 @@ from math import ceil
 
 from model.candidates import CandidatePair
 from model.users import TripRequest
-from model.utility import waiting_time_score
+from model.utility import pickup_walk_start, waiting_time_score
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ def evaluate_matching(
         wait_seconds = -waiting_time_score(pair, requests_by_student)
         total_wait_seconds += wait_seconds
         waits.extend(
-            (pair.departure_window[0] - requests_by_student[student].earliest_departure)
+            (pair.departure_window[0] - pickup_walk_start(pair, requests_by_student[student]))
             // timedelta(seconds=1) - walk
             for student, walk in zip(pair.student_ids, pair.pickup_walk_seconds)
         )
@@ -87,7 +87,11 @@ def evaluate_matching(
             time_saved.extend(outcome.time_saved_seconds)
             itinerary_seconds = outcome.itinerary_seconds
             if itinerary_seconds is None:
-                itinerary_seconds = wait_seconds + walk_seconds + 60 * outcome.ride_minutes
+                # Include time at the origin in total elapsed time, separately from pickup wait.
+                itinerary_seconds = 60 * outcome.ride_minutes + sum(
+                    (pair.departure_window[0] - requests_by_student[student].earliest_departure)
+                    // timedelta(seconds=1) for student in pair.student_ids
+                )
             total_itinerary_seconds += itinerary_seconds
             total_fare_cents += outcome.fare_cents
             total_utility_score += outcome.utility_score

@@ -18,25 +18,19 @@ def pickup_wait_fits(
     )
 
 
-# Find the range of times when everyone in the group can leave.
-def shared_departure_window(
-    requests: Sequence[TripRequest],
-) -> tuple[datetime, datetime] | None:
-    """Return the inclusive departure window shared by all requests, if any."""
-    if not requests:
-        raise ValueError("At least one trip request is required.")
-
-    # Everyone must be ready before the group can leave.
-    earliest = max(request.earliest_departure for request in requests)
-
-    # The group must leave by the first deadline among its members.
-    latest = min(request.latest_departure for request in requests)
-
-    if earliest > latest:
-        return None
-
-    # Equal endpoints give the group exactly one possible departure time.
-    return earliest, latest
+# Delay each walk as much as needed to reach the earliest possible joint meetup.
+def schedule_pickup_walks(
+    first: TripRequest, second: TripRequest, durations: tuple[timedelta, timedelta],
+) -> tuple[datetime, datetime]:
+    requests = (first, second)
+    # The later of the two earliest arrivals determines when the pair can first meet.
+    meetup = max(request.earliest_departure + duration
+                 for request, duration in zip(requests, durations))
+    first_duration, second_duration = durations
+    return (
+        min(first.latest_walk_departure or first.earliest_departure, meetup - first_duration),
+        min(second.latest_walk_departure or second.earliest_departure, meetup - second_duration),
+    )
 
 
 # Find the transport modes that every student in the group would accept.

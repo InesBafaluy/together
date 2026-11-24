@@ -1,11 +1,17 @@
 """Score candidate pairs using fares, waiting time, and travel time."""
 
 from collections.abc import Mapping
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from .candidates import CandidatePair
-from .meeting_points import MeetingPlan
 from .users import TripRequest
+
+
+# Get the scheduled walk start, with a default for older candidates.
+def pickup_walk_start(candidate: CandidatePair, request: TripRequest) -> datetime:
+    if candidate.pickup_walk_starts is None:
+        return request.earliest_departure
+    return candidate.pickup_walk_starts[candidate.student_ids.index(request.student_id)]
 
 
 # Score a pair by the combined wait from each student's earliest departure.
@@ -20,7 +26,7 @@ def waiting_time_score(
     for student_id, walk_seconds in zip(candidate.student_ids, candidate.pickup_walk_seconds):
         request = requests_by_student[student_id]
         # Count only the time spent waiting after arriving at the meeting point.
-        arrival = request.earliest_departure + timedelta(seconds=walk_seconds)
+        arrival = pickup_walk_start(candidate, request) + timedelta(seconds=walk_seconds)
         total_wait += departure - arrival
 
     # The matcher maximizes scores. A shorter wait gives a higher score.
@@ -56,28 +62,3 @@ def trip_utility_score(
     # Walking is travel time and uses the same per-minute weight as the ride.
     total_cost += sum(candidate.pickup_walk_seconds) * travel_cents_per_minute
     return -total_cost
-
-
-# Score a routed transit trip using the full elapsed time and an extra solo-wait penalty.
-def routed_transit_score(
-    candidate: CandidatePair,
-    *,
-    plans: Mapping[CandidatePair, MeetingPlan],
-    requests_by_student: Mapping[str, TripRequest],
-    fare_cents_per_student: int,
-    elapsed_cents_per_minute: int = 25,
-    solo_wait_premium_cents_per_minute: int = 25,
-) -> int:
-    """Return negative generalized cost in units of one sixtieth of a cent."""
-    plan = plans[candidate]
-    elapsed_seconds = sum(
-        (plan.comparison.shared.arrival - requests_by_student[student].earliest_departure)
-        // timedelta(seconds=1)
-        for student in candidate.student_ids
-    )
-    solo_wait_seconds = plan.solo_wait // timedelta(seconds=1)
-    return -(
-        len(candidate.student_ids) * fare_cents_per_student * 60
-        + elapsed_cents_per_minute * elapsed_seconds
-        + solo_wait_premium_cents_per_minute * solo_wait_seconds
-    )

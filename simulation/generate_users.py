@@ -77,7 +77,9 @@ def generate_requests(
         requests.append(TripRequest(
             f"S{index + 1}", origin, campus, ready,
             ready + timedelta(minutes=config.BOARDING_WINDOW_MINUTES), modes, budget,
+            max_pickup_walk_m=config.MAX_PICKUP_WALK_M,
             max_pickup_wait_seconds=wait * 60, max_detour_minutes=detour, preferred_mode=preference,
+            latest_walk_departure=ready + timedelta(minutes=config.WALK_DEPARTURE_FLEX_MINUTES),
         ))
 
     return requests

@@ -52,11 +52,19 @@ class TripRequest:
     # A first choice is optional and must also be an acceptable mode.
     preferred_mode: str | None = None
 
+    # None (or the ready time itself) means the student leaves at the exact ready time.
+    latest_walk_departure: datetime | None = None
+
     # Validate the time window and taxi budget when a request is created.
     def __post_init__(self) -> None:
         """Reject invalid departure windows and inconsistent taxi budgets."""
         if self.latest_departure < self.earliest_departure:
             raise ValueError("Latest departure must be at or after earliest departure.")
+
+        if self.latest_walk_departure is not None and not (
+            self.earliest_departure <= self.latest_walk_departure <= self.latest_departure
+        ):
+            raise ValueError("The latest walk start must be between readiness and the boarding deadline.")
 
         for limit in (self.max_pickup_wait_seconds, self.max_detour_minutes):
             if limit is not None and (type(limit) is not int or limit < 0):

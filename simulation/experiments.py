@@ -1,7 +1,7 @@
 """Run a worked example from trip requests to student recommendations."""
 
 from argparse import ArgumentParser
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from functools import cache, partial
 from itertools import combinations
@@ -15,15 +15,19 @@ from model.candidates import CandidatePair, generate_candidate_pairs
 from model.meeting_points import MeetingPlan, MeetingPoint, halfway_point, load_meeting_venues
 from model.prim import prim_route
 from model.routed_candidates import routed_options
-from model.routing import Route, Router
+from model.routing import Route, Router, travel_detour
 from model.taxi_fare import estimate_taxi_fare_cents
 from model.users import Coordinates, TripRequest, distance_metres
-from model.utility import trip_utility_score, waiting_time_score
+from model.utility import pickup_walk_start, trip_utility_score, waiting_time_score
 
 from . import config
 from .generate_users import generate_requests
 from .metrics import MatchingMetrics, PairOutcome, evaluate_matching
-from .routed_batch import STATION, print_routed_match
+from .route_output import print_routed_match
+
+STATION = MeetingPoint(
+    "Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443), is_station=True
+)
 
 
 # Format a trip so the demo can show the students, mode, and departure window.
@@ -33,13 +37,15 @@ def describe_trip(candidate: CandidatePair, request: TripRequest) -> str:
     student_index = candidate.student_ids.index(request.student_id)
     walk_seconds = candidate.pickup_walk_seconds[student_index]
     # Waiting starts when the student reaches the pickup.
-    arrival = request.earliest_departure + timedelta(seconds=walk_seconds)
+    walk_start = pickup_walk_start(candidate, request)
+    arrival = walk_start + timedelta(seconds=walk_seconds)
     wait_seconds = (start - arrival) // timedelta(seconds=1)
     pickup = f" via {candidate.pickup_name}" if candidate.pickup_name else ""
     return (
         f"{first}+{second} by {candidate.transport_mode}{pickup} "
         f"({start:%H:%M:%S}–{end:%H:%M:%S}), "
-        f"walk {walk_seconds}s, wait {wait_seconds}s"
+        f"leave origin {walk_start:%H:%M:%S}, reach pickup {arrival:%H:%M:%S}, "
+        f"walk {walk_seconds}s, pickup wait {wait_seconds}s"
     )
 
 
@@ -65,6 +71,19 @@ def taxi_router(route: Router) -> Router:
         return Route(ready, ready + timedelta(minutes=config.SYNTHETIC_TAXI_RIDE_MINUTES))
 
     return estimate
+
+
+# Build routed transit and simulated taxi candidates using the same settings in all entry points.
+def build_routed_plans(
+    requests: Sequence[TripRequest], route: Router, *, pickup_radius_m: int = 500,
+    stations: Sequence[MeetingPoint] = (STATION,),
+    on_rejection: Callable[[str, str, str, MeetingPoint, str], None] | None = None,
+) -> dict[CandidatePair, MeetingPlan]:
+    return routed_options(
+        requests, route, stations=stations, pickup_radius_m=pickup_radius_m,
+        station_limit_m=config.STATION_MEETING_LIMIT_M, on_rejection=on_rejection,
+        taxi_route=taxi_router(route), taxi_fare=simulated_fare,
+    )
 
 
 # Generate a fictional batch and estimate one total taxi fare per potential pair.
@@ -117,19 +136,16 @@ def compare_matchers(
                 for solo in comparison.solo if solo is not None
             )
             # Detour measures extra travel, excluding the wait at the pickup.
-            shared_seconds = (arrival - candidate.departure_window[0]) // timedelta(seconds=1)
             detour_seconds = sum(
-                max(0, walk + shared_seconds - (
-                    (solo.arrival - requests_by_student[student].earliest_departure)
-                    // timedelta(seconds=1)
-                ))
+                travel_detour(requests_by_student[student], walk, comparison.shared,
+                              solo, candidate.departure_window[0]).total_seconds()
                 for student, walk, solo in zip(
-                    candidate.student_ids, candidate.pickup_walk_seconds, comparison.solo
+                    candidate.student_ids, comparison.walks, comparison.solo
                 ) if solo is not None
             )
             return PairOutcome(
                 fare, 0, utility, itinerary_seconds=elapsed,
-                time_saved_seconds=savings, detour_seconds=detour_seconds,
+                time_saved_seconds=savings, detour_seconds=int(detour_seconds),
             )
 
         if candidate.transport_mode == "taxi":
@@ -262,32 +278,33 @@ def run_trials(
     rejections: list[str] = []
 
     # Keep the pair, meeting point, and reason together for the route report.
-    def record_rejection(first: str, second: str, point: MeetingPoint, reason: str) -> None:
-        rejections.append(f"  {first} + {second} via {point.name}: {reason}")
+    def record_rejection(first: str, second: str, mode: str, point: MeetingPoint, reason: str) -> None:
+        rejections.append(f"  {first} + {second} · {mode.replace('_', ' ')} · {point.name} · {reason}")
 
     random = Random(seed)
     results: dict[str, list[MatchingMetrics]] = {}
     for trial in range(trials):
         trial_seed = seed if trials == 1 and seed is not None else random.getrandbits(64)
-        requests, quotes = synthetic_scenario(students, trial_seed, start)
         plans = None
-        if route is not None:
+        if route is None:
+            requests, quotes = synthetic_scenario(students, trial_seed, start)
+        else:
+            requests = generate_requests(students, seed=trial_seed, start=start)
+            quotes = {}
             explain_routes = show_routes and trial == 0
-            plans = routed_options(
-                requests, route, stations=(STATION,), pickup_radius_m=pickup_radius_m,
+            plans = build_routed_plans(
+                requests, route, pickup_radius_m=pickup_radius_m,
                 on_rejection=record_rejection if explain_routes else None,
-                taxi_route=taxi_router(route), taxi_fare=simulated_fare,
             )
             taxis = sum(pair.transport_mode == "taxi" for pair in plans)
             print(f"Trial {trial + 1}: {len(requests)} requests, "
                   f"{len(plans) - taxis} routed transit options, {taxis} simulated taxi options")
-            if explain_routes and len(plans) == taxis:
-                if rejections:
-                    print("Rejected meeting points")
-                    for rejection in rejections:
-                        print(rejection)
-                else:
-                    print("No pairs reached meeting-point checks for public transport.")
+            if explain_routes and rejections:
+                print("Rejected meeting points")
+                for rejection in rejections:
+                    print(rejection)
+            elif explain_routes and not plans:
+                print("No pairs reached meeting-point checks.")
         metrics, _ = compare_matchers(
             requests, quotes, plans=plans, pickup_radius_m=pickup_radius_m,
             show_routes=show_routes and trial == 0,

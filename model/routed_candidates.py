@@ -43,7 +43,7 @@ def boarding_stop_meetup(
 def routed_options(
     requests: Sequence[TripRequest], route: Router, *, pickup_radius_m: int = 500,
     stations: Sequence[MeetingPoint] = (), station_limit_m: int = 200,
-    on_rejection: Callable[[str, str, MeetingPoint, str], None] | None = None,
+    on_rejection: Callable[[str, str, str, MeetingPoint, str], None] | None = None,
     taxi_route: Router | None = None,
     taxi_fare: Callable[[Coordinates, Coordinates, timedelta, int], int] | None = None,
 ) -> dict[CandidatePair, MeetingPlan]:
@@ -60,17 +60,17 @@ def routed_options(
         if distance_metres(first.origin, second.origin) > pickup_radius_m:
             continue
 
-        # Attach the student IDs to each meeting-point rejection for the caller.
-        report_rejection = None
-        if on_rejection is not None:
-            report_rejection = partial(on_rejection, first.student_id, second.student_id)
-
         # Try named points first. Only seek a fallback when none works for this mode.
         venues = nearby_venues(first, second, radius_m=pickup_radius_m)
         for mode, router in (("transit", cached_route), ("taxi", taxi_route)):
             accepted = "public_transport" if mode == "transit" else mode
             if router is None or not all(accepted in r.acceptable_modes for r in (first, second)):
                 continue
+            # Tag the rejection so a venue tried in both modes gets two distinct explanations.
+            report_rejection = (
+                partial(on_rejection, first.student_id, second.student_id, accepted)
+                if on_rejection is not None else None
+            )
             plans: list[MeetingPlan] = []
 
             # Keep only pickup plans with an affordable split when a taxi fare applies.
@@ -86,7 +86,11 @@ def routed_options(
                     split = affordable_equal_taxi_split(first, second, fare)
                     if split is None:
                         if report_rejection is not None:
-                            report_rejection(plan.point, f"Taxi fare €{fare / 100:.2f} exceeds the pair's split budget.")
+                            report_rejection(
+                                plan.point, f"€{fare / 100:.2f} cannot be split within the budgets "
+                                f"of {first.student_id} (€{first.max_taxi_share_cents / 100:.2f}) "
+                                f"and {second.student_id} (€{second.max_taxi_share_cents / 100:.2f}).",
+                            )
                         return
                     shares = (split[first.student_id], split[second.student_id])
                 else:
@@ -101,10 +105,11 @@ def routed_options(
                     (first.student_id, second.student_id), (ready, ready), accepted,
                     taxi_shares_cents=shares, pickup=plan.point.coordinates,
                     pickup_walk_seconds=tuple(
-                        int((walk.arrival - request.earliest_departure).total_seconds())
-                        for walk, request in zip(plan.comparison.walks, (first, second))
+                        int((walk.arrival - walk.departure).total_seconds())
+                        for walk in plan.comparison.walks
                     ),
                     pickup_name=plan.point.name,
+                    pickup_walk_starts=tuple(walk.departure for walk in plan.comparison.walks),
                 )
                 options[candidate] = plan
                 plans.append(plan)

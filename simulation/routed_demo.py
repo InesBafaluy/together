@@ -8,12 +8,12 @@ from json import dumps
 from os import getenv
 from urllib.parse import urlencode
 
-from model.meeting_points import MeetingPlan, MeetingPoint, choose_meeting_point, halfway_point, nearby_venues
+from model.meeting_points import MeetingPoint
 from model.prim import prim_route
-from model.routing import Route
 from model.users import Coordinates, TripRequest
 
-from .config import STATION_MEETING_LIMIT_M
+from .experiments import STATION, build_routed_plans, compare_matchers
+from .route_output import print_transit_legs
 
 
 # Build an Uber handoff link from the demo's fictional trip coordinates.
@@ -31,16 +31,6 @@ def uber_link(student: TripRequest, client_id: str | None = None) -> str:
     return f"https://m.uber.com/looking?{urlencode(params)}"
 
 
-# Print the services in boarding order so solo and shared trips can be compared.
-def print_transit_legs(route: Route) -> None:
-    for leg in route.transit_legs:
-        service = f"{leg.mode} {leg.line}" if leg.line else leg.mode
-        print(
-            f"  {service}: {leg.boarding_stop} ({leg.departure:%H:%M:%S})"
-            f" → {leg.alighting_stop} ({leg.arrival:%H:%M:%S})"
-        )
-
-
 # Route fictional students via the same meeting point and print their time differences.
 def run_demo(
     ready: datetime, token: str, points: Sequence[MeetingPoint] | None = None
@@ -56,32 +46,21 @@ def run_demo(
         "B", Coordinates(48.8541, 2.3451), campus, second_ready,
         second_ready + timedelta(minutes=30), ("public_transport",), None, 500,
     )
-    if points is None:
-        points = [
-            MeetingPoint(
-                "Saint-Michel–Notre-Dame area (example)", Coordinates(48.8535, 2.3443),
-                is_station=True,
-            ),
-            *nearby_venues(first, second),
-        ]
-    midpoint = halfway_point(first, second)
     route = partial(prim_route, token=token)
     rejections: list[tuple[str, str]] = []
-    options: list[MeetingPlan] = []
 
-    # Collect the rejection reason for each meeting point.
-    def record_rejection(point: MeetingPoint, reason: str) -> None:
+    # Keep the demo's named rejection messages while using the main generator.
+    def record_rejection(_first: str, _second: str, _mode: str,
+                         point: MeetingPoint, reason: str) -> None:
         rejections.append((point.name, reason))
 
-    plan = choose_meeting_point(
-        first, second, (*points, midpoint), route,
-        station_limit_m=STATION_MEETING_LIMIT_M,
+    plans = build_routed_plans(
+        [first, second], route, stations=(STATION,) if points is None else points,
         on_rejection=record_rejection,
-        on_feasible=options.append,
     )
     print("Destination: École Polytechnique, Résidence Schaeffer, Building 80")
     print("Meeting-point comparison:")
-    for option in options:
+    for option in plans.values():
         walks = ", ".join(
             f"{(walk.arrival - walk.departure).total_seconds() / 60:.1f} min"
             for walk in option.comparison.walks
@@ -93,7 +72,7 @@ def run_demo(
         )
     for name, reason in rejections:
         print(f"  {name}: rejected. {reason}")
-    if plan is None:
+    if not plans:
         print("No meeting point meets both students' limits.")
         for student in (first, second):
             solo = route(student.origin, student.destination, student.earliest_departure, "transit")
@@ -115,21 +94,7 @@ def run_demo(
                 print(f"  {uber_link(student, getenv('UBER_CLIENT_ID'))}")
         return
 
-    result = plan.comparison
-    print(f"Meeting point: {plan.point.name}")
-    print(f"Estimated wait alone before both arrive: {plan.solo_wait.total_seconds() / 60:.1f} min")
-    print(f"Shared arrival: {result.shared.arrival:%Y-%m-%d %H:%M}")
-    print_transit_legs(result.shared)
-    for student, walk, solo in zip((first, second), result.walks, result.solo):
-        shared_minutes = (result.shared.arrival - student.earliest_departure).total_seconds() / 60
-        walk_minutes = (walk.arrival - walk.departure).total_seconds() / 60
-        print(f"{student.student_id}: walk {walk_minutes:.1f} min, shared {shared_minutes:.1f} min")
-        if solo is None:
-            print("  No solo transit itinerary available.")
-            continue
-        solo_minutes = (solo.arrival - student.earliest_departure).total_seconds() / 60
-        print(f"  Solo {solo_minutes:.1f} min, shared minus solo {shared_minutes - solo_minutes:+.1f} min")
-        print_transit_legs(solo)
+    compare_matchers([first, second], {}, plans=plans, show_routes=True)
 
 
 if __name__ == "__main__":

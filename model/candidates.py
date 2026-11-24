@@ -10,6 +10,7 @@ from .feasibility import (
     pickup_wait_fits,
     shared_transport_modes,
     taxi_shares_fit_budgets,
+    schedule_pickup_walks,
 )
 from .meeting_points import MeetingPoint, venue_open_for_meetup
 from .users import Coordinates, TripRequest, distance_metres
@@ -28,6 +29,8 @@ class CandidatePair:
     # Walking times follow student_ids in the same order.
     pickup_walk_seconds: tuple[int, int] = (0, 0)
     pickup_name: str | None = None
+    # Store the chosen starts separately from walking duration and pickup wait.
+    pickup_walk_starts: tuple[datetime, datetime] | None = None
 
 
 # Generate one preliminary candidate per pair and common transport mode.
@@ -89,8 +92,14 @@ def generate_candidate_pairs(
 
             # Both students must reach the pickup before the first departure deadline.
             first_seconds, second_seconds = ceil(first_walk / 1.25), ceil(second_walk / 1.25)
-            first_arrival = first.earliest_departure + timedelta(seconds=first_seconds)
-            second_arrival = second.earliest_departure + timedelta(seconds=second_seconds)
+            durations = (timedelta(seconds=first_seconds), timedelta(seconds=second_seconds))
+            # Estimated solo and shared rides have the same duration, so only the pickup walk adds travel.
+            if any(request.max_detour_minutes is not None
+                   and duration > timedelta(minutes=request.max_detour_minutes)
+                   for request, duration in zip((first, second), durations)):
+                continue
+            starts = schedule_pickup_walks(first, second, durations)
+            first_arrival, second_arrival = (start + duration for start, duration in zip(starts, durations))
             if not pickup_wait_fits(first, second, first_arrival, second_arrival):
                 continue
             if point.hours is not None and not venue_open_for_meetup(
@@ -120,6 +129,7 @@ def generate_candidate_pairs(
                     CandidatePair(
                         student_ids, (earliest, latest), mode, taxi_shares, point.coordinates,
                         (first_seconds, second_seconds), None if point.is_midpoint else point.name,
+                        pickup_walk_starts=starts,
                     )
                 )
 

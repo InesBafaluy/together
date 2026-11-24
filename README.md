@@ -31,7 +31,6 @@ which groups to select when several candidates compete for the same student.
 | `simulation/generate_users.py` | Generate fictional trip requests for experiments. |
 | `simulation/experiments.py` | Run the algorithms on the same inputs for a fair comparison. |
 | `simulation/metrics.py` | Measure outcomes such as match rate, waiting time, and detours. |
-| `app/interactive_map.py` | Show example routes and proposed groups on an interactive map. |
 | `tests/test_matching.py` | Check matching behavior using small examples with known outcomes. |
 
 ## Build order
