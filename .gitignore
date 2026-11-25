@@ -8,3 +8,6 @@ __pycache__/
 
 # Keep real survey exports in this local folder.
 data/private/
+
+# Keep API keys and other secrets out of Git.
+.env
