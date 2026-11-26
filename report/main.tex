@@ -174,7 +174,7 @@ The final export contains 61 consenting adults, of whom 60 are master's or engin
     \centering
     \includegraphics[width=\textwidth]{od_flows.pdf}
     \caption{Origin--destination flows of the respondents'
-    most frequent evening journeys ($n=61$).}
+    most frequent evening journeys. Of 61 respondents, 55 reported an origin.}
     \label{fig:od_flows}
 \end{figure}
 
@@ -209,10 +209,10 @@ allows us to concentrate on spatial and temporal
 compatibility, individual preferences and travel
 constraints.
 
-We therefore calibrate the simulation parameters and
-probability distributions using these 22 respondents,
-while retaining the full sample of 61 respondents for
-the general analysis of travel habits and demand.
+The final survey identifies 22 respondents in this group. We use all 61 responses
+for the general analysis of travel habits and demand. The simulation results
+reported below use an earlier calibration of 20 campus residents with an
+origin outside campus.
 
 
 \subsubsection{Travel habits and demand}
@@ -521,7 +521,9 @@ factors could discourage them from using Together.
 \end{figure}
 
 The main barrier to using Together is discomfort with
-travelling with strangers, reported by 63.9\% of respondents.
+travelling with strangers (39 of 61, or 63.9\%). Waiting follows (29).
+Detours and satisfaction with existing options tie at 22 responses each,
+ahead of insufficient nearby users (19).
 This led us to investigate which characteristics of a
 potential companion would make students more comfortable
 sharing their journeys.
@@ -772,7 +774,7 @@ We began by deciding what information the algorithm would need to know about a s
 \]
 where $o_i$ and $d_i$ are the origin and destination coordinates, $a_i$ is the time at which the student is ready, $b_i$ is the latest permissible start of the walk to the meeting point, and $h_i$ is the latest permissible boarding time. The set $M_i$ contains the acceptable transport modes and $p_i$ is the preferred mode, if one exists. The remaining quantities are the maximum taxi contribution $B_i$, pickup walking distance $L_i$, time spent waiting alone at the pickup $W_i$, and additional travel time $D_i$. Time is represented internally through dates, times and durations, walking distances in metres, and taxi budgets in integer cents. This avoids ambiguity when a journey crosses midnight and avoids rounding errors when splitting a fare.
 
-We use a survey to inform the construction of fictional requests. The available calibration consists of aggregate responses, including a subset of 22 campus residents who reported an origin outside the campus area. It is an exploratory convenience sample rather than a representative estimate of the entire student population. The aim of generating requests is to investigate algorithmic behaviour under a plausible distribution of demand, not to predict the number of real platform users.
+The final survey identifies 22 campus residents with a usual origin outside campus. The experiments in this report use the earlier 20-response configuration in \texttt{simulation/config.py}. The following tables give the inputs used in those experiments. The simulated requests illustrate algorithmic behaviour under these assumptions.
 
 \subsubsection{Spatial distribution of origins and destinations}
 
@@ -784,10 +786,10 @@ We first draw a zone $Z_i$ with probability proportional to the reported number 
 \begin{tabular}{lrrr}\toprule
 Zone & Latitude & Longitude & Probability\\\midrule
 Central Paris (1st--4th) &48.860&2.350&50\%\\
-Left Bank (5th--7th)&48.851&2.337&27.27\%\\
-Hauts-de-Seine (La Défense)&48.892&2.238&9.09\%\\
-Northern Paris (Gare du Nord)&48.879&2.356&4.55\%\\
-Western Paris (Étoile)&48.874&2.296&9.09\%\\\bottomrule
+Left Bank (5th--7th)&48.851&2.337&30\%\\
+Hauts-de-Seine (La Défense)&48.892&2.238&10\%\\
+Northern Paris (Gare du Nord)&48.879&2.356&5\%\\
+Western Paris (Étoile)&48.874&2.296&5\%\\\bottomrule
 \end{tabular}\end{table}
 Conditional on the zone centre $(\phi_z,\lambda_z)$, we generate
 \[
@@ -808,14 +810,14 @@ A uniform distribution over the whole evening would assign equal probability to 
 \caption{Readiness-time distribution with a 20:00 anchor.}\label{tab:time}
 \begin{tabular}{lrr}\toprule
 Clock interval & Weight & Probability\\\midrule
-20:00--20:59&51&19.32\%\\
-21:00--21:59&53&20.08\%\\
-22:00--22:59&44&16.67\%\\
-23:00--23:59&56&21.21\%\\
-00:00--01:44&47&17.80\%\\
-01:45--02:59&13&4.92\%\\\bottomrule\end{tabular}\end{table}
+20:00--20:59&39&16.25\%\\
+21:00--21:59&53&22.08\%\\
+22:00--22:59&41&17.08\%\\
+23:00--23:59&53&22.08\%\\
+00:00--01:44&44&18.33\%\\
+01:45--02:59&10&4.17\%\\\bottomrule\end{tabular}\end{table}
 
-The weights sum to 264. For a band $k$ with endpoints $l_k,u_k$ in minutes after the start of the evening, we draw $K_i$ with probability $w_k/264$, followed by an integer uniformly distributed over $\{l_k,\ldots,u_k-1\}$. Thus the bands are half-open and consecutive bands cannot generate the same boundary minute. The final two intervals have unequal lengths; their probability masses should not be mistaken for their per-minute intensities. The late-night boundaries are assumptions rather than exact timetable cutoffs. The time anchor is configurable, and adding a duration to the anchor automatically handles the change of date at midnight.
+The weights sum to 240. For a band $k$ with endpoints $l_k,u_k$ in minutes after the start of the evening, we draw $K_i$ with probability $w_k/240$, followed by an integer uniformly distributed over $\{l_k,\ldots,u_k-1\}$. Thus the bands are half-open and consecutive bands cannot generate the same boundary minute. The final two intervals have unequal lengths; their probability masses should not be mistaken for their per-minute intensities. The late-night boundaries are assumptions rather than exact timetable cutoffs. The time anchor is configurable, and adding a duration to the anchor automatically handles the change of date at midnight.
 
 The first readiness time alone is insufficient to describe temporal flexibility. Suppose a student is ready at 21:00 but agrees to board a taxi until 21:30. It would be incorrect to assume that the student is also willing to stand alone outside for the entire half hour. We distinguish three quantities:
 \[
@@ -827,18 +829,18 @@ The five-minute allowance permits a student to remain at the origin briefly and 
 
 We distinguish a mode that a student would accept from the mode they would choose if several were available. This distinction matters because the optimization should be allowed to propose a second choice when it makes a feasible match possible, while still recognizing a first choice when it can be satisfied.
 
-The final calibration subset initially contains 16 respondents accepting both public transport and taxi, four accepting taxi only, one accepting public transport only and one accepting neither. One respondent accepting both modes also states that they would not take a shared taxi. We resolve this conflict before aggregation by removing taxi from that respondent's accepted set. The resulting frequencies are 15, four, two and one, respectively. An empty set remains in the population and counts toward the denominator of coverage.
+The simulation first draws an acceptable mode set from the earlier calibration: 14 responses accept both public transport and taxi, four accept taxi only, one accepts public transport only and one accepts neither. To model the reported inconsistency between accepting taxi and refusing to pay for one, the generator removes taxi with probability \(1/18\) among taxi-eligible draws. Requests with no accepted mode still count toward the coverage denominator.
 
-The final questionnaire also records first choices, making the earlier uniform preference assumption unnecessary. Among the 15 respondents retaining both modes, four prefer public transport and 11 prefer taxi. All four taxi-only respondents prefer taxi; of the two public-transport-only respondents, one prefers public transport and one reports no preference. The respondent accepting neither reports public transport as a first choice, which cannot override the empty hard-constraint set. We therefore record no usable preference in that case. The generator draws from these conditional frequencies using a separate seeded random stream. A missing preference is represented by \texttt{None}; no artificial first choice is imposed.
+The generator then draws a first choice uniformly from the remaining acceptable modes using a separate seeded random stream. If the set is empty, it records no first choice. The final survey records respondents' stated first choices, which can inform a future recalibration.
 
 \subsubsection{Taxi budgets: a bounded Gaussian distribution}
 
-A taxi match is only feasible if both participants can afford their own contribution. The reported positive budget frequencies are one observation at 6 euros, five at 10, ten at 15, one at 20, three at 30 and one at 40. These are individual maximum contributions, not the price of the entire taxi. As in the original calibration, all positive hypothetical budget answers in the subset are retained, including those from respondents who do not accept taxi in their mode set; budgets are assigned only to taxi-eligible synthetic requests.
+A taxi match is feasible only if both participants can afford their own contribution. The earlier calibration contains 19 positive taxi-budget responses. The frequencies at 6, 10, 15, 20, 30 and 40 euros are 1, 4, 10, 1, 2 and 1, respectively. Only taxi-eligible synthetic requests receive a budget.
 
-We could draw directly from these six reported values. This would preserve the empirical frequency distribution, but it would also place ten of the twenty-one observations at exactly 15 euros, producing a discrete affordability threshold in the simulation. We instead smooth the reported values using a Gaussian distribution. Expanding the frequencies into 21 observations $x_j$, the implementation computes the sample mean and standard deviation:
+Ten of the 19 observations are at 15 euros. Drawing from these categories directly would create a discrete affordability threshold at that value. We smooth the distribution using a Gaussian with the sample mean and standard deviation of the 19 observations \(x_j\).
 \[
- \widehat\mu=\frac{1}{21}\sum_{j=1}^{21}x_j\simeq16.95,\qquad
- \widehat\sigma=\sqrt{\frac{1}{20}\sum_{j=1}^{21}(x_j-\widehat\mu)^2}\simeq8.52.
+ \widehat\mu=\frac{1}{19}\sum_{j=1}^{19}x_j\simeq16.63,\qquad
+ \widehat\sigma=\sqrt{\frac{1}{18}\sum_{j=1}^{19}(x_j-\widehat\mu)^2}\simeq8.27.
 \]
 A Gaussian has unbounded support, so drawing directly from it would permit negative budgets and values outside the observed range. We therefore generate $X\sim\mathcal N(\widehat\mu,\widehat\sigma^2)$ and reject the draw whenever $X<6$ or $X>40$. The accepted value is rounded to cents. Equivalently, before rounding, its density is
 \[
@@ -852,10 +854,10 @@ The bounds are taken from the observed positive values, rather than representing
 
 We considered smoothing the reported tolerance distributions as well, but the implementation preserves their discrete categories. A student reporting zero willingness to wait alone or to incur a detour represents a qualitatively different constraint. A continuous distribution would generally eliminate the probability of exactly zero unless a separate point mass were introduced. The discrete empirical draw retains these responses without imposing an additional model.
 \begin{table}[htbp]\centering
-\caption{Reported constraint frequencies (each column totals 22).}\label{tab:limits}
+\caption{Constraint frequencies used by the simulator (20 per column).}\label{tab:limits}
 \begin{tabular}{rrr}\toprule
 Threshold (min)&Maximum pickup wait&Maximum travel detour\\\midrule
-0&1&1\\5&3&3\\10&6&8\\15&8&7\\20&2&2\\25&0&1\\30&2&0\\\bottomrule\end{tabular}\end{table}
+0&1&1\\5&2&2\\10&6&8\\15&8&6\\20&1&2\\25&0&1\\30&2&0\\\bottomrule\end{tabular}\end{table}
 The open-ended answer of more than twenty minutes of detour is represented by 25 minutes. This replacement is a scenario assumption, not the observed precise tolerance of that respondent. Waiting limits are converted into seconds, so a person with a five-minute cap can wait exactly five minutes but no longer. Each generated student is also assigned a maximum personal pickup walk of 500 metres. Unlike the waiting and detour distributions, this is a common scenario constant. The effect of individual walking preferences remains to be studied.
 
 The attributes are sampled separately from their marginal distributions, apart from the explicit dependence between taxi eligibility and taxi budgets and between accepted modes and first choice. This is convenient because the available inputs are aggregated, but it loses possible dependence between origin, departure hour, willingness to pay and travel tolerance. For example, students departing after the last train may have systematically different mode preferences. The model does not recover such relationships.
@@ -1018,9 +1020,9 @@ python -m simulation.experiments --students 16 --trials 100
 \end{verbatim}
 The line break above is for typesetting; the command is entered on one line. No live PRIM timetable or taxi quote was used in this experiment.
 
-Table~\ref{tab:results} compares the allocation policies at the default radius of 500 metres. All eight rules cover 266 of 1600 requests (16.625\%). The greedy baseline happens to achieve the maximum coverage for these batches at this radius; this does not establish its optimality on other graphs. At 1000 metres the exact rules cover 404 students while greedy covers 400.
+Table~\ref{tab:results} compares the allocation policies at the 500-metre radius. The seven exact policies assign 248 of 1,600 requests (15.50\%), and greedy assigns 246 (15.375\%). At 1,000 metres the exact policies assign 380 requests and greedy assigns 376. Coverage counts requests receiving a recommendation. Students' acceptance is not observed.
 
-At equal coverage the priorities affect the quality of the assignment. Minimizing waiting reduces mean pickup wait from 2.41 to 2.10 minutes relative to coverage alone. Minimizing fare gives a mean fare of 4.56 euros. The detour-first rule achieves the lowest mean pickup walk, 1.96 minutes, consistent with the estimated model's detour definition. The utility-first tie-break achieves the highest mean utility, whereas the recommendation rule has the shortest mean elapsed time (49.44 minutes) and highest mean fare (6.83 euros). The latter is consistent with the observed preference for taxi among respondents accepting both modes. The output does not directly count mutual first-choice satisfaction.
+At equal coverage, minimizing waiting reduces mean pickup wait from 2.40 to 1.95 minutes relative to coverage alone. Giving fare priority achieves the lowest mean fare of 5.35 euros, tied with the coverage-then-utility policy at the precision reported. The detour-first policy has the shortest mean pickup walk (1.84 minutes). The coverage-then-utility policy achieves the highest mean utility among the exact policies. The recommendation has the shortest mean elapsed time (49.63 minutes) and highest mean fare (6.50 euros).
 
 All matched students in this estimated experiment arrive later than their same-mode solo comparison. This result should not be read as evidence that real shared trips always take longer. The estimated model gives shared and solo rides identical in-vehicle times, then adds pickup walking and synchronization delay only to the shared journey. Except for a zero-delay, zero-walk case, a negative time saving follows mechanically. Taxi cost sharing and companionship are the potential compensating benefits, but the simulation does not quantify the latter. Actual transport routing is required to investigate more varied travel-time outcomes.
 
@@ -1028,14 +1030,14 @@ All matched students in this estimated experiment arrive later than their same-m
 \caption{Estimated routing, 500 m radius, 100 trials of 16 requests (seed 42). Conditional averages per matched student. Wait, walk, elapsed, P90 and savings are in minutes; fare and utility in euros-equivalent (fare in euros). Every compared student is slower than the same-mode solo baseline.}\label{tab:results}
 \resizebox{\textwidth}{!}{\begin{tabular}{lrrrrrrrrr}\toprule
 Policy&Matched&Coverage&Wait&Walk&Elapsed&Fare&Utility&P90 wait&Savings\\\midrule
-Greedy&266&16.625\%&2.28&2.04&53.30&4.72&$-18.08$&9.00&$-6.46$\\
-Coverage&266&16.625\%&2.41&2.07&53.33&4.81&$-18.20$&10.00&$-6.64$\\
-Coverage, wait&266&16.625\%&2.10&2.20&53.12&4.80&$-18.08$&8.00&$-6.43$\\
-Coverage, fare, wait&266&16.625\%&2.15&2.18&53.59&4.56&$-17.96$&9.00&$-6.45$\\
-Coverage, wait, fare&266&16.625\%&2.10&2.20&53.26&4.72&$-18.03$&8.00&$-6.42$\\
-Coverage, detour, wait&266&16.625\%&2.46&1.96&53.27&4.80&$-18.20$&10.00&$-6.58$\\
-Coverage, utility&266&16.625\%&2.17&2.06&53.50&4.56&$-17.94$&9.00&$-6.35$\\
-Recommendation&266&16.625\%&2.27&2.10&49.44&6.83&$-19.23$&9.00&$-6.51$\\\bottomrule\end{tabular}}
+Greedy&246&15.375\%&2.38&1.95&51.18&5.83&$-18.70$&10.00&$-6.38$\\
+Coverage&248&15.5\%&2.40&1.92&51.36&5.71&$-18.64$&10.00&$-6.36$\\
+Coverage, wait&248&15.5\%&1.95&2.12&51.17&5.62&$-18.42$&9.00&$-6.01$\\
+Coverage, fare, wait&248&15.5\%&2.07&2.10&51.80&5.35&$-18.33$&9.00&$-6.15$\\
+Coverage, wait, fare&248&15.5\%&1.95&2.11&51.35&5.53&$-18.37$&9.00&$-6.03$\\
+Coverage, detour, wait&248&15.5\%&2.34&1.84&51.37&5.62&$-18.54$&10.00&$-6.21$\\
+Coverage, utility&248&15.5\%&2.07&1.95&51.66&5.35&$-18.29$&9.00&$-6.02$\\
+Recommendation&248&15.5\%&2.12&1.97&49.63&6.50&$-18.94$&9.00&$-6.08$\\\bottomrule\end{tabular}}
 \end{table}
 
 
@@ -1043,7 +1045,7 @@ Recommendation&266&16.625\%&2.27&2.10&49.44&6.83&$-19.23$&9.00&$-6.51$\\\bottomr
 
 \subsubsection{Understanding the low matching rate}
 
-Having obtained a matching rate of only 16.625\%,
+With recommendation coverage of 15.50\%,
 we wanted to understand whether this result was primarily
 due to the allocation mechanism or to the difficulty of
 constructing feasible shared journeys in the first place.
@@ -1067,33 +1069,31 @@ are identified separately.
         \toprule
         Reason & Count & Share \\
         \midrule
-        Excessive waiting alone & 894 & 67.02\% \\
-        Origins too far apart & 204 & 15.29\% \\
-        No accepted transport mode & 86 & 6.45\% \\
-        Excessive detour & 49 & 3.67\% \\
-        Taxi over budget & 47 & 3.52\% \\
-        No common transport mode & 25 & 1.87\% \\
-        Compatible partners already assigned & 18 & 1.35\% \\
-        Boarding deadline exceeded & 8 & 0.60\% \\
+        Excessive waiting alone & 820 & 60.65\% \\
+        Origins too far apart & 225 & 16.64\% \\
+        No accepted transport mode & 112 & 8.28\% \\
+        Excessive detour & 65 & 4.81\% \\
+        Taxi over budget & 61 & 4.51\% \\
+        No common transport mode & 38 & 2.81\% \\
+        Compatible partners already assigned & 24 & 1.78\% \\
+        Boarding deadline exceeded & 4 & 0.30\% \\
         Meeting venue closed & 3 & 0.22\% \\
         \midrule
-        Total & 1334 & 100\% \\
+        Total & 1352 & 100\% \\
         \bottomrule
     \end{tabular}
 \end{table}
 
-Interestingly, geographical proximity is not the main
-obstacle in our reference scenario. Excessive waiting
-alone accounts for 67.02\% of unmatched requests,
-compared with 15.29\% for excessive distance between
-origins.
+Excessive solo waiting is the most frequent diagnostic category,
+accounting for 60.65\% of unmatched requests. Excessive distance between
+origins accounts for 16.64\%.
 
 This can partly be explained by the distribution of
 departure times over a seven-hour period, combined
 with relatively small batches of 16 students and
 limited individual departure flexibility.
 
-Only 18 unmatched students had a feasible partner
+Only 24 unmatched students had a feasible partner
 who was assigned to someone else. This suggests that
 the main difficulty lies in constructing a sufficiently
 dense graph of feasible partnerships rather than in
@@ -1172,14 +1172,14 @@ The results in Table~\ref{tab:results} should consequently be read as a controll
 
 \subsection{Parametric studies}
 \subsubsection{Sensitivity to the origin radius}
-Table~\ref{tab:radius} reports the radius sensitivity of the recommendation rule. Coverage rises from 72 to 266 and then to 404 matched students, while mean pickup walking time rises from 0.89 to 3.02 minutes. A wider radius increases the set of potentially compatible origins, but personal walking limits remain unchanged. Even at 1000 metres only about one quarter of requests receive an assignment. These results concern synthetic batches, not the probability of adoption in a real market.
+Table~\ref{tab:radius} reports the radius sensitivity of the recommendation rule. Coverage rises from 72 to 248 and then to 380 assigned requests, while mean pickup walking time rises from 0.81 to 3.16 minutes. A wider radius increases the set of potentially compatible origins while the personal walking limits stay fixed.
 \begin{table}[htbp]\centering\small
 \caption{Radius sensitivity of the recommendation policy (100 trials). Time in minutes, fare in euros.}\label{tab:radius}
 \begin{tabular}{rrrrrrrr}\toprule
 $R$ (m)&Matched&Coverage&Wait&Walk&Elapsed&Fare&Time saved\\\midrule
-200&72&4.5\%&2.15&0.89&47.99&6.92&$-5.21$\\
-500&266&16.625\%&2.27&2.10&49.44&6.83&$-6.51$\\
-1000&404&25.25\%&2.32&3.02&50.34&6.91&$-7.47$\\\bottomrule\end{tabular}\end{table}
+200&72&4.5\%&2.44&0.81&51.95&4.82&$-5.28$\\
+500&248&15.5\%&2.12&1.97&49.63&6.50&$-6.08$\\
+1000&380&23.75\%&2.12&3.16&51.00&6.49&$-7.32$\\\bottomrule\end{tabular}\end{table}
 
 \subsubsection{Live-routing comparison : implementation of PRIM routing}
 
