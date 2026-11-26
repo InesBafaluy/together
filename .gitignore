@@ -11,3 +11,6 @@ data/private/
 
 # Keep API keys and other secrets out of Git.
 .env
+
+# Generated market design study results.
+/market_design/results/

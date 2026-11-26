@@ -1,11 +1,11 @@
 """Shared inputs and CSV runner for the three allocation property checks."""
 
 import csv
-import sys
 from argparse import ArgumentParser
 from collections import Counter
 from random import Random
 
+from market_design.result_csv import result_csv
 from market_design.strategy_proofness import recommendation, shared_cost, solo_cost
 from simulation.experiments import compare_matchers, synthetic_scenario
 
@@ -31,7 +31,7 @@ def evening_options(requests, quotes):
     return assigned, solo, costs
 
 
-def run(description, measure):
+def run(description, measure, script_path):
     parser = ArgumentParser(description=description)
     parser.add_argument("--students", type=int, default=16)
     parser.add_argument("--trials", type=int, default=500)
@@ -59,14 +59,15 @@ def run(description, measure):
             }
             counts.update(measure(assigned, solo, shared, current))
 
-    writer = csv.DictWriter(sys.stdout, fieldnames=[
-        "students_per_evening", "evenings", "seed", "companionship_euros",
-        "requests_without_priced_solo", *next(iter(totals.values())),
-    ])
-    writer.writeheader()
-    for bonus, counts in totals.items():
-        writer.writerow({
-            "students_per_evening": args.students, "evenings": args.trials,
-            "seed": args.seed, "companionship_euros": bonus,
-            "requests_without_priced_solo": missing_solo, **counts,
-        })
+    with result_csv(script_path) as output:
+        writer = csv.DictWriter(output, fieldnames=[
+            "students_per_evening", "evenings", "seed", "companionship_euros",
+            "requests_without_priced_solo", *next(iter(totals.values())),
+        ])
+        writer.writeheader()
+        for bonus, counts in totals.items():
+            writer.writerow({
+                "students_per_evening": args.students, "evenings": args.trials,
+                "seed": args.seed, "companionship_euros": bonus,
+                "requests_without_priced_solo": missing_solo, **counts,
+            })

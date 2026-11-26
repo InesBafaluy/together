@@ -3,7 +3,7 @@
 Run from the repository root:
     python -m market_design.04_anonymity
 
-The symmetric example goes to stderr and the simulation summary to stdout.
+The symmetric example goes to stderr and the simulation summary to CSV and stdout.
 """
 
 import csv
@@ -15,6 +15,7 @@ from itertools import permutations
 from math import isclose
 from random import Random
 
+from market_design.result_csv import result_csv
 from simulation.experiments import compare_matchers, synthetic_scenario
 
 
@@ -125,10 +126,11 @@ def main():
             compare(baseline, outcome(rows, quotes, identity), results["request_rows"])
 
     fields = tuple(results["student_ids"])
-    writer = csv.writer(sys.stdout)
-    writer.writerow(("perturbation", *fields))
-    for name, counts in results.items():
-        writer.writerow((name, *(counts[field] for field in fields)))
+    with result_csv(__file__) as output:
+        writer = csv.writer(output)
+        writer.writerow(("perturbation", *fields))
+        for name, counts in results.items():
+            writer.writerow((name, *(counts[field] for field in fields)))
 
 
 if __name__ == "__main__":

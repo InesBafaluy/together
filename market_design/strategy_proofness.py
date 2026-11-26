@@ -9,7 +9,6 @@ student's original hard constraints and improve their modeled outcome.
 """
 
 import csv
-import sys
 from argparse import ArgumentParser
 from collections import defaultdict
 from dataclasses import replace
@@ -17,6 +16,7 @@ from datetime import timedelta
 from random import Random
 from statistics import median
 
+from market_design.result_csv import result_csv
 from model.utility import pickup_walk_start
 from simulation.config import SYNTHETIC_TAXI_RIDE_MINUTES
 from simulation.experiments import compare_matchers, simulated_fare, synthetic_scenario
@@ -162,24 +162,25 @@ def main():
                     if gains:
                         row[bonus].append(max([0.0, *gains]))
 
-    writer = csv.writer(sys.stdout)
-    writer.writerow([
-        "field", "eligible_students", "attempts", "infeasible_rate", "new_match_rate",
-        "same_mode_cost_gain_rate", "companionship_euros", "comparable_students",
-        "profitable_rate", "median_best_gain_euros",
-    ])
-    for field, row in stats.items():
-        eligible = len(row["attempts"])
-        for bonus in bonuses:
-            gains = row[bonus]
-            positive = [gain for gain in gains if gain > 1e-9]
-            writer.writerow([
-                field, eligible, sum(row["attempts"]), sum(row["infeasible"]) / eligible,
-                sum(row["new_match"]) / eligible,
-                sum(gain > 1e-9 for gain in row["same_mode_gain"]) / eligible, bonus,
-                len(gains), len(positive) / len(gains) if gains else "",
-                median(positive) if positive else "",
-            ])
+    with result_csv(__file__) as output:
+        writer = csv.writer(output)
+        writer.writerow([
+            "field", "eligible_students", "attempts", "infeasible_rate", "new_match_rate",
+            "same_mode_cost_gain_rate", "companionship_euros", "comparable_students",
+            "profitable_rate", "median_best_gain_euros",
+        ])
+        for field, row in stats.items():
+            eligible = len(row["attempts"])
+            for bonus in bonuses:
+                gains = row[bonus]
+                positive = [gain for gain in gains if gain > 1e-9]
+                writer.writerow([
+                    field, eligible, sum(row["attempts"]), sum(row["infeasible"]) / eligible,
+                    sum(row["new_match"]) / eligible,
+                    sum(gain > 1e-9 for gain in row["same_mode_gain"]) / eligible, bonus,
+                    len(gains), len(positive) / len(gains) if gains else "",
+                    median(positive) if positive else "",
+                ])
 
 
 if __name__ == "__main__":

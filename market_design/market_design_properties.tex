@@ -118,14 +118,15 @@ remaining students, and the work it does varies with the feasible graph.
 Larger sizes can be supplied explicitly. The default ends at 32 after
 larger trial batches slowed substantially.
 
-The following command writes the results to CSV and produces a runtime
+The following command writes the results under \verb|market_design/results/|
+and produces a runtime
 graph with Matplotlib. The script also accepts PRIM as a routing option.
 The results here use estimated routing, so the timing figures exclude
 external timetable lookups and do not measure live service latency.
 
 \begin{verbatim}
 python -m market_design.01_market_thickness \
-  --timing-plot execution_time.png > market_thickness.csv
+  --timing-plot execution_time.png
 \end{verbatim}
 
 Even at 32 requests, close to seven in ten students have zero feasible
@@ -259,5 +260,5 @@ fields, coordinated reports by several students and live routing
 remain outside the experiment.
 
 \begin{verbatim}
-python -m market_design.strategy_proofness > strategy_proofness.csv
+python -m market_design.strategy_proofness
 \end{verbatim}

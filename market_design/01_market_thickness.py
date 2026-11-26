@@ -1,7 +1,7 @@
 """Compare Together's recommendation as requests per evening increase.
 
 From the repository root, run:
-    python -m market_design.01_market_thickness > market_thickness.csv
+    python -m market_design.01_market_thickness
 
 Add --timing-plot execution_time.png to save a runtime chart (requires matplotlib).
 
@@ -12,7 +12,6 @@ The existing exact matcher can become expensive at larger request counts.
 """
 
 import csv
-import sys
 from argparse import ArgumentParser
 from datetime import datetime
 from functools import partial
@@ -22,6 +21,7 @@ from random import Random
 from statistics import mean, stdev
 from time import perf_counter
 
+from market_design.result_csv import result_csv
 from model.prim import prim_route
 from simulation.experiments import build_routed_plans, compare_matchers, synthetic_scenario
 from simulation.generate_users import generate_requests
@@ -131,32 +131,33 @@ def main():
     seeds = [args.seed] if args.trials == 1 else [
         random.getrandbits(64) for _ in range(args.trials)
     ]
-    writer = None
-    rows = []
-    for students in args.students:
-        evenings = []
-        durations = []
-        for seed in seeds:
-            started = perf_counter()
-            evening = run_evening(students, seed, start, route)
-            durations.append(perf_counter() - started)
-            evenings.append(evening)
-        p95_index = (95 * len(durations) + 99) // 100 - 1
-        row = {
-            "routing": args.routing,
-            "seed": args.seed,
-            "start": start.isoformat(),
-            "pickup_radius_m": PICKUP_RADIUS_M,
-            **summarize(students, evenings),
-            "mean_execution_seconds": mean(durations),
-            "p95_execution_seconds": sorted(durations)[p95_index],
-        }
-        if writer is None:
-            writer = csv.DictWriter(sys.stdout, fieldnames=list(row))
-            writer.writeheader()
-        rows.append(row)
-        writer.writerow(row)
-        sys.stdout.flush()
+    with result_csv(__file__) as output:
+        writer = None
+        rows = []
+        for students in args.students:
+            evenings = []
+            durations = []
+            for seed in seeds:
+                started = perf_counter()
+                evening = run_evening(students, seed, start, route)
+                durations.append(perf_counter() - started)
+                evenings.append(evening)
+            p95_index = (95 * len(durations) + 99) // 100 - 1
+            row = {
+                "routing": args.routing,
+                "seed": args.seed,
+                "start": start.isoformat(),
+                "pickup_radius_m": PICKUP_RADIUS_M,
+                **summarize(students, evenings),
+                "mean_execution_seconds": mean(durations),
+                "p95_execution_seconds": sorted(durations)[p95_index],
+            }
+            if writer is None:
+                writer = csv.DictWriter(output, fieldnames=list(row))
+                writer.writeheader()
+            rows.append(row)
+            writer.writerow(row)
+            output.flush()
     if args.timing_plot:
         plot_timings(rows, args.timing_plot, pyplot)
 

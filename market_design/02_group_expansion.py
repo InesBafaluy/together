@@ -5,7 +5,6 @@ Run from the repository root:
 """
 
 import csv
-import sys
 from argparse import ArgumentParser
 from datetime import timedelta
 from functools import cache
@@ -13,6 +12,7 @@ from itertools import combinations
 from math import ceil
 from random import Random
 
+from market_design.result_csv import result_csv
 from model.feasibility import taxi_shares_fit_budgets
 from model.meeting_points import load_meeting_venues, venue_open_for_meetup
 from model.users import distance_metres
@@ -139,10 +139,11 @@ def main():
     results = [run_evening(args.students, seed, venues) for seed in seeds]
     matched_totals = [sum(counts) for counts in zip(*results)]
     total_requests = args.students * args.trials
-    writer = csv.writer(sys.stdout)
-    writer.writerow(("extra_capacity", "matched_requests", "total_requests", "match_rate", "added_matches"))
-    for capacity, count in enumerate(matched_totals):
-        writer.writerow((capacity, count, total_requests, count / total_requests, count - matched_totals[0]))
+    with result_csv(__file__) as output:
+        writer = csv.writer(output)
+        writer.writerow(("extra_capacity", "matched_requests", "total_requests", "match_rate", "added_matches"))
+        for capacity, count in enumerate(matched_totals):
+            writer.writerow((capacity, count, total_requests, count / total_requests, count - matched_totals[0]))
 
 
 if __name__ == "__main__":

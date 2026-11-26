@@ -16,4 +16,4 @@ def measure(assigned, solo, shared, current):
 
 
 if __name__ == "__main__":
-    run(__doc__, measure)
+    run(__doc__, measure, __file__)

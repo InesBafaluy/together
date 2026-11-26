@@ -5,7 +5,6 @@ Run from the repository root:
 """
 
 import csv
-import sys
 from argparse import ArgumentParser
 from collections import defaultdict
 from dataclasses import replace
@@ -13,6 +12,7 @@ from datetime import timedelta
 from random import Random
 from statistics import mean
 
+from market_design.result_csv import result_csv
 from model.meeting_points import halfway_point
 from model.utility import pickup_walk_start
 from model.users import distance_metres
@@ -168,14 +168,15 @@ def main():
     for seed in seeds:
         run_evening(args.students, seed, bonuses, gains, attempted)
 
-    writer = csv.writer(sys.stdout)
-    writer.writerow(("bonus_eur", "field", "eligible_students", "reports_tested",
-                     "students_with_gain", "gain_rate", "mean_positive_gain_eur", "max_gain_eur"))
-    for (bonus, field), values in sorted(gains.items()):
-        positive = [gain / 6000 for gain in values if gain > 0]
-        writer.writerow((bonus / 100, field, len(values), attempted[bonus, field],
-                         len(positive), len(positive) / len(values),
-                         mean(positive) if positive else "", max(positive, default=0)))
+    with result_csv(__file__) as output:
+        writer = csv.writer(output)
+        writer.writerow(("bonus_eur", "field", "eligible_students", "reports_tested",
+                         "students_with_gain", "gain_rate", "mean_positive_gain_eur", "max_gain_eur"))
+        for (bonus, field), values in sorted(gains.items()):
+            positive = [gain / 6000 for gain in values if gain > 0]
+            writer.writerow((bonus / 100, field, len(values), attempted[bonus, field],
+                             len(positive), len(positive) / len(values),
+                             mean(positive) if positive else "", max(positive, default=0)))
 
 
 if __name__ == "__main__":
