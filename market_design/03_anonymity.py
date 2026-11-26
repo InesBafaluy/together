@@ -1,7 +1,7 @@
 """Check whether student IDs or request order affect Together's recommendation.
 
 Run from the repository root:
-    python -m market_design.04_anonymity
+    python -m market_design.03_anonymity
 
 The symmetric example goes to stderr and the simulation summary to CSV and stdout.
 """
