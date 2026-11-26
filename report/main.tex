@@ -1,0 +1,2013 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,graphicx,hyperref}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{bbm}
+\usepackage{hyperref}
+% Spacing around figures and tables
+\setlength{\floatsep}{8pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{8pt}
+
+% Allow more figures on pages containing text
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
+
+% Avoid stretching vertical spaces to fill pages
+\raggedbottom
+
+
+\usepackage{pgfplots}
+\usepackage{booktabs}
+\pgfplotsset{compat=1.18}
+
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\definecolor{polyblue}{HTML}{003B70}
+
+\definecolor{surveyblue}{HTML}{557B9E}
+\definecolor{surveygreen}{HTML}{739889}
+
+\pgfplotsset{
+    surveyplot/.style={
+        tick label style={font=\small},
+        label style={font=\small},
+        nodes near coords,
+        every node near coord/.append style={font=\small},
+        axis x line*=bottom,
+        axis y line*=left,
+        grid style={gray!15},
+        clip=false
+    }
+}
+
+\usepackage{titlesec}
+
+\titleformat{\paragraph}[block]
+    {\normalfont\normalsize\bfseries}
+    {\theparagraph}{1em}{}
+
+\titlespacing*{\paragraph}
+    {0pt}{1.5ex}{0.8ex}
+
+
+\newcommand{\PT}{\mathrm{PT}}
+\newcommand{\taxi}{\mathrm{taxi}}
+
+
+\begin{document}
+
+
+\begin{titlepage}
+    \centering
+
+    \vspace*{1.2cm}
+
+    {\LARGE\bfseries\color{polyblue}
+    ÉCOLE POLYTECHNIQUE\par}
+
+    \vspace{0.4cm}
+
+    {\large MSc\&T Data Science for Economics
+    and Public Policy\par}
+
+    \vspace{0.2cm}
+
+    {\normalsize Department of Economics\par}
+
+    \vfill
+
+    {\LARGE ECO\_51057 -- Market Design\par}
+
+    \vspace{0.3cm}
+
+    {\large Final Project Report\par}
+
+    \vspace{0.8cm}
+
+    {\color{polyblue}\rule{0.9\textwidth}{0.8pt}}
+
+    \vspace{0.6cm}
+
+    {\fontsize{38}{44}\selectfont
+    \bfseries\color{polyblue} TOGETHER\par}
+
+    \vspace{0.5cm}
+
+    {\LARGE Designing a Matching Mechanism\\[0.2cm]
+    for Shared Student Mobility\par}
+
+    \vspace{0.6cm}
+
+    {\color{polyblue}\rule{0.9\textwidth}{0.8pt}}
+
+    \vspace{1.3cm}
+
+    \includegraphics[width=0.28\textwidth]
+    {logo_polytechnique.png}
+
+    \vfill
+
+    \begin{minipage}[t]{0.43\textwidth}
+        \raggedright
+        {\small\color{gray} AUTHOR\par}
+
+        \vspace{0.25cm}
+
+        {\Large Inés Bafaluy\par}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.43\textwidth}
+        \raggedleft
+        {\small\color{gray} COURSE INSTRUCTORS\par}
+
+        \vspace{0.35cm}
+
+        {\large Pierre Boyer - Yukio Koriyama\par}
+    \end{minipage}
+
+    \vspace{0.8cm}
+
+    {\color{gray}\rule{\textwidth}{0.4pt}}
+
+    \vspace{0.5cm}
+
+    {\large November 2026\par}
+
+    \vspace{0.2cm}
+
+    {\normalsize Academic Year 2026--2027\par}
+
+    \vspace*{0.5cm}
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+
+
+\section*{Introduction}
+
+For students at École Polytechnique, located in Palaiseau on the outskirts of Paris, returning to campus after an evening out in the city can be challenging, particularly late at night when public transportation becomes less frequent.
+
+Students generally face several alternatives: taking public transportation alone, booking a taxi or ride-hailing service, or staying overnight in Paris. Each option involves trade-offs between safety, cost, convenience and travel time. Public transportation is relatively affordable but may involve uncomfortable journeys or walking alone late at night. Taxis and ride-hailing services offer greater convenience but can be expensive for individual passengers. Staying overnight avoids late-night travel but creates additional constraints the following day.
+
+Although many students face similar situations, they often make their travel decisions independently, even when their routes, destinations and departure times are compatible. This lack of coordination represents an opportunity to improve collective outcomes through a matching mechanism. Together is a proposed student-focused platform that seeks to connect these travellers. The project examines whether a structured matching market can identify feasible shared journeys and how the choice of allocation rule affects the resulting assignments.
+
+\section{Demand, existing alternatives and the proposed solution}
+\subsection{Identifying a real need: the survey}
+
+We began by designing an exploratory survey for students on the Plateau de Saclay, including École Polytechnique, AgroParisTech and ENSAE. Before choosing the structure of the algorithm, we wanted to understand how students currently travel after an evening out, whether they would consider travelling with another student and which constraints would prevent them from accepting a proposed journey. The questionnaire was designed to ask about existing habits before presenting Together, in order to reduce the influence of the proposed solution on the answers. Neutral wording, broad geographical categories and a mixture of questions about actual behaviour and hypothetical choices were intended to limit leading questions and protect respondents' privacy. These precautions do not eliminate selection or hypothetical-response bias.
+
+\subsubsection{Respondent characteristics}
+The final export contains 61 consenting adults, of whom 60 are master's or engineering students and one is in a first-cycle programme. Of the 48 respondents reporting gender, 24 identify as female and 24 as male; 13 did not answer. Thirty-four respondents (55.7\%) live in the Paris-Saclay campus area, 15 (24.6\%) live in Paris intra-muros, and the remaining 12 (19.7\%) live elsewhere in Île-de-France. The survey does not identify individual schools, so the distribution of respondents across institutions cannot be established.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{od_flows.pdf}
+    \caption{Origin--destination flows of the respondents'
+    most frequent evening journeys ($n=61$).}
+    \label{fig:od_flows}
+\end{figure}
+
+Figure~\ref{fig:od_flows} distinguishes respondents
+according to the origin and destination of their most
+frequent evening journeys. The largest individual flow
+corresponds to students returning to campus from outside
+the campus area (22 respondents).\\
+
+
+These results were a bit unexpected. When we first
+developed the idea of Together, we primarily had in mind
+relatively long journeys between central Paris and the
+Paris-Saclay campus, typically after an evening out with
+friends. However, the survey reveals a wider variety of
+mobility patterns, including journeys within Paris and
+even within the campus itself. Seven respondents report
+that their most frequent evening journey takes place
+entirely within the campus area.
+This suggests that Together could also be useful for
+shorter, everyday journeys, for which companionship
+rather than cost reduction might be the main motivation.
+It opens up a broader potential market than the one
+we initially considered.\\
+
+
+Nevertheless, for the first implementation of our matching
+mechanism, we focus on students returning to campus from
+outside the campus area. Assuming a common destination
+simplifies the construction of shared itineraries and
+allows us to concentrate on spatial and temporal
+compatibility, individual preferences and travel
+constraints.
+
+We therefore calibrate the simulation parameters and
+probability distributions using these 22 respondents,
+while retaining the full sample of 61 respondents for
+the general analysis of travel habits and demand.
+
+
+\subsubsection{Travel habits and demand}
+
+Forty-eight of 61 respondents (78.7\%) make at least one 
+journey home after 20:00 in a normal week of classes, 
+including 11 making four or more. Six report never making 
+such journeys. Figure~\ref{fig:travel_frequency} presents 
+the distribution of these journeys throughout a normal 
+week of classes.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            surveyplot,
+            ybar,
+            width=0.95\textwidth,
+            height=5.5cm,
+            bar width=24pt,
+            ymin=0,
+            ymax=30,
+            ylabel={Number of respondents},
+            symbolic x coords={
+                Never,
+                Less than weekly,
+                Once a week,
+                2--3 times,
+                4 or more
+            },
+            xtick=data,
+            x tick label style={
+                rotate=20,
+                anchor=east
+            },
+            enlarge x limits=0.15,
+            ymajorgrids=true
+        ]
+            \addplot[fill=surveyblue,draw=none] 
+            coordinates {
+                (Never,6)
+                (Less than weekly,7)
+                (Once a week,12)
+                (2--3 times,25)
+                (4 or more,11)
+            };
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Weekly frequency of journeys home after 
+    20:00 during a normal week of classes ($n=61$).}
+    \label{fig:travel_frequency}
+\end{figure}
+
+Of the 55 respondents answering the question on solo 
+travel, 25 (45.5\%) report travelling alone always or 
+most of the time. Evening journeys are therefore a 
+recurring activity for a substantial proportion of 
+our sample, and many students currently undertake 
+these journeys without companionship.
+
+The survey also records concrete consequences of 
+transport difficulties experienced since September 
+(Table~\ref{tab:demand}).
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Reported evening-travel difficulties 
+    (61 respondents with multiple possible answers).}
+    \label{tab:demand}
+    \begin{tabular}{lrr}
+        \toprule
+        Difficulty & Count & Share \\
+        \midrule
+        Long waits or infrequent service & 37 & 60.7\% \\
+        Taxi or Uber too expensive & 32 & 52.5\% \\
+        Left earlier than desired & 31 & 50.8\% \\
+        No public transport left & 27 & 44.3\% \\
+        Skipped an evening activity & 24 & 39.3\% \\
+        Stayed overnight elsewhere & 21 & 34.4\% \\
+        Preferred not to travel alone & 14 & 23.0\% \\
+        Felt unsafe & 10 & 16.4\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The most frequently reported difficulties concern 
+the availability and affordability of transportation. 
+While public transport may become less convenient 
+later in the evening, taking a taxi alone is considered 
+too expensive by more than half of the respondents.
+
+The consequences extend beyond the journey itself. 
+Thirty-one respondents report leaving an activity 
+earlier than desired, while 24 have skipped an evening 
+activity because of transportation difficulties. 
+These findings suggest that transport constraints 
+may also influence students' participation in social 
+activities.
+
+Although these observations are self-reported and do 
+not establish causal effects, they provide an empirical 
+motivation for investigating whether better coordination 
+between students could improve their evening mobility.
+These results made us rethink our initial motivation for developing Together. While our original idea was to help students feel safer when travelling home at night, the survey suggests that many students might also be interested in using the platform simply to save money or make their journeys more convenient.
+
+\subsubsection{Willingness to use and pay for Together}
+
+Having identified the difficulties experienced by 
+students, we investigate whether they would consider 
+sharing their journeys through a platform such as 
+Together.
+
+Thirty-one respondents (50.8\%) expect to use Together 
+at least monthly, including nine expecting approximately 
+weekly use. Ten respondents would not use the platform 
+and six remain unsure. The distribution of expected 
+usage frequencies is presented in 
+Figure~\ref{fig:expected_adoption}.
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            surveyplot,
+            xbar,
+            width=0.72\textwidth,
+            height=6cm,
+            bar width=15pt,
+            xmin=0,
+            xmax=26,
+            xlabel={Number of respondents},
+            symbolic y coords={
+                Would not use it,
+                Not sure,
+                Less than once a month,
+                1--3 times a month,
+                About once a week
+            },
+            ytick=data,
+            enlarge y limits=0.18,
+            xmajorgrids=true,
+            clip=false,
+            nodes near coords,
+            every node near coord/.append style={
+                anchor=west,
+                xshift=4pt,
+                font=\small
+            },
+            nodes near coords={
+                \pgfmathprintnumber[precision=0]{\pgfplotspointmeta}
+            }
+        ]
+            \addplot[
+                fill=surveygreen,
+                draw=none,
+                point meta=x
+            ] coordinates {
+                (10,Would not use it)
+                (6,Not sure)
+                (14,Less than once a month)
+                (22,1--3 times a month)
+                (9,About once a week)
+            };
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Expected frequency of use of Together if the
+    platform were available ($n=61$).}
+    \label{fig:expected_adoption}
+\end{figure}
+
+These responses suggest the existence of potential 
+demand for a travel-matching service. However, stated 
+intentions should not be interpreted as actual adoption 
+rates, since respondents have not yet had the opportunity 
+to use the platform under real conditions.
+
+We then examine which transportation modes students 
+would be willing to share. Shared taxis are acceptable 
+to 53 respondents (86.9\%), public transport together 
+to 39 (63.9\%) and walking together to 27 (44.3\%).
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            surveyplot,
+            xbar,
+            width=0.72\textwidth,
+            height=4.8cm,
+            bar width=18pt,
+            xmin=0,
+            xmax=105,
+            xlabel={Percentage of respondents},
+            symbolic y coords={
+                Walking,
+                Public transport,
+                Shared taxi
+            },
+            ytick=data,
+            enlarge y limits=0.25,
+            xmajorgrids=true,
+            clip=false,
+            nodes near coords,
+            every node near coord/.append style={
+                anchor=west,
+                xshift=4pt,
+                font=\small
+            },
+            nodes near coords={
+                \pgfmathprintnumber[fixed,precision=1]{\pgfplotspointmeta}\%
+            }
+        ]
+            \addplot[
+                fill=surveyblue,
+                draw=none,
+                point meta=x
+            ] coordinates {
+                (44.3,Walking)
+                (63.9,Public transport)
+                (86.9,Shared taxi)
+            };
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Accepted modes of shared transportation
+    ($n=61$; multiple answers permitted).}
+    \label{fig:accepted_modes}
+\end{figure}
+
+The relatively high acceptance of both shared taxis 
+and public transport motivates our decision to retain 
+several transportation modes in the matching mechanism. 
+Restricting the platform to a single mode would exclude 
+some users and potentially reduce the number of feasible 
+matches.
+
+The proposed platform also includes walking together. 
+However, given the distance between central Paris and 
+the Paris-Saclay campus, the initial simulation considers 
+walking as a means of reaching a meeting point or of getting home from the station rather 
+than as a standalone transportation mode.
+
+
+
+\paragraph{Barriers to adoption and trust requirements}
+
+An expressed willingness to share a journey does not 
+necessarily imply that a student would accept any 
+proposed match. We therefore asked respondents which 
+factors could discourage them from using Together.
+
+\begin{figure}[H]
+    \centering
+    \captionsetup{font=small, skip=4pt}
+    \begin{tikzpicture}
+        \begin{axis}[
+            surveyplot,
+            xbar,
+            width=0.68\textwidth,
+            height=4.5cm,
+            bar width=10pt,
+            xmin=0,
+            xmax=78,
+            xlabel={Percentage of respondents},
+            symbolic y coords={
+                Location-sharing concerns,
+                Insufficient nearby users,
+                Existing options work well,
+                Excessive detours,
+                Excessive waiting time,
+                Discomfort with strangers
+            },
+            ytick=data,
+            enlarge y limits=0.12,
+            xmajorgrids=true,
+            clip=false,
+            point meta=x,
+            tick label style={font=\footnotesize},
+            label style={font=\footnotesize},
+            nodes near coords={
+                \pgfmathprintnumber[
+                    fixed,precision=1
+                ]{\pgfplotspointmeta}\%
+            },
+            every node near coord/.append style={
+                anchor=west,
+                xshift=3pt,
+                font=\footnotesize
+            }
+        ]
+            \addplot[
+                fill=surveyblue,
+                draw=none,
+                point meta=x
+            ] coordinates {
+                (18.0,Location-sharing concerns)
+                (31.1,Insufficient nearby users)
+                (36.1,Existing options work well)
+                (36.1,Excessive detours)
+                (47.5,Excessive waiting time)
+                (63.9,Discomfort with strangers)
+            };
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Reported barriers to using Together
+    ($n=61$ with multiple answers permitted).}
+    \label{fig:adoption_barriers}
+\end{figure}
+
+The main barrier to using Together is discomfort with
+travelling with strangers, reported by 63.9\% of respondents.
+This led us to investigate which characteristics of a
+potential companion would make students more comfortable
+sharing their journeys.
+
+\begin{figure}[H]
+    \centering
+    \captionsetup{font=small, skip=4pt}
+    \begin{tikzpicture}
+        \begin{axis}[
+            xbar stacked,
+            width=0.68\textwidth,
+            height=4.2cm,
+            bar width=17pt,
+            xmin=0,
+            xmax=100,
+            xlabel={Percentage of respondents},
+            xtick={0,20,40,60,80,100},
+            xticklabel={\pgfmathprintnumber{\tick}\%},
+            symbolic y coords={
+                Same university or school,
+                Female companion,
+                Good user ratings,
+                Verified identity
+            },
+            ytick=data,
+            enlarge y limits=0.18,
+            axis x line*=bottom,
+            axis y line*=left,
+            tick label style={font=\footnotesize},
+            label style={font=\footnotesize},
+            legend style={
+                at={(0.5,1.03)},
+                anchor=south,
+                legend columns=3,
+                draw=none,
+                font=\footnotesize
+            },
+            point meta=x,
+            nodes near coords={
+                \pgfmathprintnumber[
+                    fixed,precision=1
+                ]{\pgfplotspointmeta}\%
+            },
+            nodes near coords align={center},
+            every node near coord/.append style={
+                font=\scriptsize
+            }
+        ]
+
+        % Required
+        \addplot[
+            fill=surveyblue,
+            draw=white,
+            nodes near coords style={text=white}
+        ] coordinates {
+            (9.836,Same university or school)
+            (13.115,Female companion)
+            (36.066,Good user ratings)
+            (67.213,Verified identity)
+        };
+
+        % Preferred
+        \addplot[
+            fill=surveygreen!75,
+            draw=white
+        ] coordinates {
+            (50.820,Same university or school)
+            (40.984,Female companion)
+            (55.738,Good user ratings)
+            (24.590,Verified identity)
+        };
+
+        % Does not matter
+        \addplot[
+            fill=gray!25,
+            draw=white
+        ] coordinates {
+            (39.344,Same university or school)
+            (45.902,Female companion)
+            (8.197,Good user ratings)
+            (8.197,Verified identity)
+        };
+
+        \legend{Required,Preferred,Does not matter}
+
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Importance of different characteristics
+    when selecting a travel companion ($n=61$).}
+    \label{fig:companion_preferences}
+\end{figure}
+
+As shown in Figure~\ref{fig:companion_preferences},
+identity verification is the most demanding condition:
+67.2\% of respondents require it, while another 24.6\%
+consider it preferable. Good ratings from previous users
+are also valued by a large majority of respondents.
+Belonging to the same university or school appears to
+be more of a preference than a requirement.
+
+Interestingly, 54.1\% of respondents either prefer or
+require a female travel companion, although this proportion
+differs considerably between men and women. Among the 24
+female respondents, 20.8\% require a female companion and
+the remaining 79.2\% prefer one. In contrast, only 20.8\%
+of male respondents express such a requirement or preference.
+These results reinforce our initial motivation for developing
+Together, although they should be interpreted with caution
+given the limited sample size and the fact that 13 respondents
+did not disclose their gender.
+
+From a market design perspective, these answers raise the
+question of how to distinguish requirements from preferences
+in the matching mechanism. A requirement should be treated
+as a hard constraint, directly determining whether a match
+is feasible, whereas a preference could influence the ranking
+of feasible matches without excluding potential companions.
+
+Although companion characteristics and trust requirements
+are not yet incorporated into our simulation, the survey
+provides an empirical basis for their future integration.
+An interesting extension would be to investigate how these
+additional constraints affect the number of feasible matches
+and consequently the thickness of the matching market.
+
+
+
+
+
+\paragraph{Willingness to pay}
+
+For payment to the application itself, 42 respondents 
+(68.9\%) report positive willingness to pay for a 
+successful match, while 35 (57.4\%) report a willingness 
+to pay of at least 0.50 euros.
+
+These amounts refer exclusively to the matching service 
+and do not include transportation costs. We therefore 
+distinguish between the individual transportation budget,
+which enters the feasibility constraints of the matching 
+mechanism, and willingness to pay for the service, which 
+is relevant to the financial viability of the platform.
+
+We return to these figures in the business-model section. 
+As with expected usage frequency, these responses reflect 
+stated preferences rather than observed purchasing 
+behaviour.
+
+
+\subsubsection{Survey limitations}
+
+The survey relies on 61 voluntary responses rather than a
+random sample of students in the Paris region. Students
+experiencing difficulties travelling home may have been more
+motivated to participate, introducing a potential self-selection
+bias. Moreover, the calibration sample is restricted to 22
+respondents, making the estimated distributions particularly
+sensitive to individual responses.
+
+Respondents report different types of journeys, ranging from
+short trips within the campus to longer journeys between
+Paris and its suburbs. Their transportation needs and
+preferences are therefore not necessarily comparable.
+Geographical information is also collected at the neighbourhood
+level, and respondents indicate only their most frequent
+origin rather than all their departure locations.
+
+Another limitation concerns the distinction between
+respondents and journeys. Each respondent receives equal
+weight, regardless of how frequently they travel. The estimated
+distributions therefore describe the surveyed population
+rather than the actual distribution of evening trips.
+Missing responses also reduce the number of observations
+available for certain questions.
+
+Finally, the survey measures stated rather than revealed
+preferences. A student's willingness to share a journey,
+accept a detour or pay for Together in a hypothetical
+situation may differ from their actual behaviour. Despite
+our efforts to formulate neutral questions, presenting
+the platform may also influence responses.
+
+Aware of the previously cited limitations, we therefore use the survey to identify mobility needs
+and inform our modelling assumptions rather than to predict
+actual adoption or demonstrate improvements in safety,
+transportation costs or match completion rates.
+
+\subsection{Existing alternatives}
+Several existing platforms address similar problems and offer some of Together's proposed features.\\
+
+Citymapper provides multimodal journey planning and helps travellers compare routes and connections (\url{https://paris.citymapper.com/}). It focuses on finding itineraries, rather than organizing an agreement between students with distinct constraints. \\
+
+UberX Share addresses the cost of a car journey by sharing a ride with other passengers. Uber describes shared rides in Paris and the inner suburbs (\href{https://help.uber.com/fr-FR/driving-and-delivering/article/what-is-uberx-share-?nodeId=47bef014-efd3-4bdf-bdf7-d818ea08c097}{Uber Help: UberX Share}) but availability for the full campus journey is not established.\\
+
+UMAY provides location sharing with trusted contacts, incident reporting and a network of places where a user can seek assistance (\url{https://umay.fr/}). These services address aspects of personal safety without necessarily arranging a physical companion.\\
+
+Karos Campus organizes carpooling for students, particularly recurring home-to-campus travel (\url{https://www.karos.fr/etudiants}). Unlike this model, Together does not require a participant to supply a vehicle. Informal student WhatsApp groups can coordinate any mode but leave the search and negotiation to the participants.\\
+
+Nonly is probably the closest existing alternative to
+Together (\url{https://nonly.fr/comment-ca-marche/}). The application allows users to publish a journey
+and receive accompaniment offers from nearby members.
+It also includes identity verification, user ratings,
+GPS tracking and emergency assistance. 
+
+However, its approach differs from the one we propose.
+Nonly starts from an individual journey for which the user
+seeks accompaniment, whereas Together starts from a set
+of independent travel requests and attempts to identify
+mutually compatible journeys.
+
+This distinction allows us to address additional mobility
+needs identified in our survey, particularly the possibility
+of reducing transportation costs through shared taxis.
+Our approach also considers individual budgets, departure
+flexibility, waiting tolerances and acceptable detours
+when constructing shared itineraries. Rather than relying primarily on users to identify and
+coordinate their travel companions, we investigate how
+a matching mechanism could organise these requests
+collectively.\\
+
+
+Hence, Together's proposed contribution is a campus-specific mechanism that constructs feasible multimodal journeys and selects recommendations by explicitly considering individual constraints and allocation priorities.
+
+\subsection{The solution proposed by Together}
+Together would allow a student to submit an origin, destination, departure availability, acceptable transport modes and relevant constraints. The platform would search for compatible requests, construct a shared itinerary with a proposed meeting location, and select a recommendation. The student would then be able to review the proposed companion, meeting time, mode, estimated fare and itinerary before deciding whether to accept. Both participants' agreement would be necessary before confirming the journey. Identity verification and privacy protections are intended platform features.
+
+The proposed service offers two distinct potential benefits: companionship during a journey and the possibility of sharing the price of a taxi. For public transport, the benefit would primarily come from travelling together rather than from a reduced fare. The algorithm must account for the inconvenience created by coordinating two initially independent journeys. A cheap shared taxi may be unacceptable if it requires too much waiting and a shared public transport itinerary may be impractical if the students cannot reach the same meeting point in time.
+
+From a market design perspective, market thickness depends on bringing compatible requests into the same pool. Allowing several modes and some departure flexibility may increase the number of possible matches. 
+Congestion arises when participants have to compare too many offers and choose among numerous potential matches before arranging a shared journey. By providing a centralized recommendation, our matching algorithm aims to reduce this coordination burden.
+Trust and safety also affect participation: the ability to reject a proposal, identity verification and careful handling of personal information are intended to make the market more acceptable, although these safeguards are outside the implemented matching experiment.
+
+\section{The Together matching algorithm}
+\subsection{Problem statement and desirable properties}
+The difficulty is that a suitable partner cannot be identified from geographical proximity alone. A student who is ready to leave at midnight may be unwilling to wait for another student until half past midnight; two students who are prepared to leave together may disagree about the transport mode or be unable to afford the same taxi. Even when their preferences agree, the proposed meeting point and onward route may make the journey impractical. We therefore separate the problem into two stages. First, we construct concrete shared journeys that satisfy the declared constraints of both participants. Second, we select a collection of these journeys such that no student receives more than one assignment.
+
+The first implementation is deliberately restricted to pairs. This allows us to study the interaction between feasibility and the allocation objective without simultaneously dealing with the order in which several passengers should be collected, several destinations or the division of a fare among larger groups. The question is not whether pairs are always preferable to larger groups, but what can be learned from a simpler market before extending it.
+
+Several properties are desirable. A match should respect both participants' constraints, make effective use of the available compatible partners, avoid unnecessary waiting and detours, and account for mode preferences and affordability. We also want to examine the mechanism in terms of individual rationality, Pareto efficiency, stability, fairness and incentives to report preferences truthfully. These concepts require different mathematical conditions; maximizing the number of matched students does not establish all of them. We return to this distinction after specifying the mechanism.
+
+\subsection{Model and construction of a synthetic market}
+
+\subsubsection{Representing a travel request}
+
+We began by deciding what information the algorithm would need to know about a student. Rather than modelling a person permanently, the unit of the simulation is one request for a particular evening. Each request has a unique identifier and is represented by a \texttt{TripRequest} object. For student $i$, we write
+\[
+ r_i=(o_i,d_i,a_i,b_i,h_i,M_i,p_i,B_i,L_i,W_i,D_i),
+\]
+where $o_i$ and $d_i$ are the origin and destination coordinates, $a_i$ is the time at which the student is ready, $b_i$ is the latest permissible start of the walk to the meeting point, and $h_i$ is the latest permissible boarding time. The set $M_i$ contains the acceptable transport modes and $p_i$ is the preferred mode, if one exists. The remaining quantities are the maximum taxi contribution $B_i$, pickup walking distance $L_i$, time spent waiting alone at the pickup $W_i$, and additional travel time $D_i$. Time is represented internally through dates, times and durations, walking distances in metres, and taxi budgets in integer cents. This avoids ambiguity when a journey crosses midnight and avoids rounding errors when splitting a fare.
+
+We use a survey to inform the construction of fictional requests. The available calibration consists of aggregate responses, including a subset of 22 campus residents who reported an origin outside the campus area. It is an exploratory convenience sample rather than a representative estimate of the entire student population. The aim of generating requests is to investigate algorithmic behaviour under a plausible distribution of demand, not to predict the number of real platform users.
+
+\subsubsection{Spatial distribution of origins and destinations}
+
+An initial simplification would be to assign each student an origin from a small set of neighbourhoods and match students whose origins coincide. This would treat two people in the same neighbourhood as if they were standing at the same location. Conversely, people on opposite sides of a neighbourhood boundary could be excluded even if they were only a few metres apart. To distinguish these situations, the model uses continuous geographical coordinates.
+
+We first draw a zone $Z_i$ with probability proportional to the reported number of origins in that zone. The five representative centres and associated weights are given in Table~\ref{tab:origins}.
+\begin{table}[htbp]\centering
+\caption{Origin-zone calibration.}\label{tab:origins}
+\begin{tabular}{lrrr}\toprule
+Zone & Latitude & Longitude & Probability\\\midrule
+Central Paris (1st--4th) &48.860&2.350&50\%\\
+Left Bank (5th--7th)&48.851&2.337&27.27\%\\
+Hauts-de-Seine (La Défense)&48.892&2.238&9.09\%\\
+Northern Paris (Gare du Nord)&48.879&2.356&4.55\%\\
+Western Paris (Étoile)&48.874&2.296&9.09\%\\\bottomrule
+\end{tabular}\end{table}
+Conditional on the zone centre $(\phi_z,\lambda_z)$, we generate
+\[
+ \phi_i=\phi_z+\varepsilon_i^\phi,\quad
+ \lambda_i=\lambda_z+\varepsilon_i^\lambda,
+ \qquad
+ \varepsilon_i^\phi\sim\mathcal U(-0.004,0.004),\quad
+ \varepsilon_i^\lambda\sim\mathcal U(-0.006,0.006).
+\]
+The offsets are independent and expressed in degrees. At the latitude of Paris, these intervals describe a rectangle approximately 890 metres north to south and 880 metres east to west. Uniform draws provide variation within each zone without introducing a more detailed spatial distribution for which we have no data. The widths are modelling assumptions, not fitted estimates. The procedure can generate points inside buildings or at locations with poor pedestrian access. It also does not reproduce the concentration of nightlife around particular streets. A smaller rectangle would generally make origins closer together, whereas a larger one would make compatibility more dependent on the walking constraints.
+
+For the destination, all generated requests use Résidence Schaeffer (Building 80), at $(48.71093,2.21386)$. Requiring the same destination removes the need to optimize different drop-off orders. The resulting market is a many-to-one transport problem; it should not be interpreted as a general ride-sharing model for the whole of Paris.
+
+\subsubsection{When students are ready to leave}
+
+A uniform distribution over the whole evening would assign equal probability to each minute, regardless of the patterns reported in the survey. Instead, we divide the evening into bands and use the survey weights to determine the probability of selecting each band. Respondents could select several bands. To prevent a respondent who selected many answers from counting more than a respondent who selected one, each respondent contributes a total weight of one, divided among their selected answers. The implementation scales these weights by 12 to obtain integer values.
+\begin{table}[htbp]\centering
+\caption{Readiness-time distribution with a 20:00 anchor.}\label{tab:time}
+\begin{tabular}{lrr}\toprule
+Clock interval & Weight & Probability\\\midrule
+20:00--20:59&51&19.32\%\\
+21:00--21:59&53&20.08\%\\
+22:00--22:59&44&16.67\%\\
+23:00--23:59&56&21.21\%\\
+00:00--01:44&47&17.80\%\\
+01:45--02:59&13&4.92\%\\\bottomrule\end{tabular}\end{table}
+
+The weights sum to 264. For a band $k$ with endpoints $l_k,u_k$ in minutes after the start of the evening, we draw $K_i$ with probability $w_k/264$, followed by an integer uniformly distributed over $\{l_k,\ldots,u_k-1\}$. Thus the bands are half-open and consecutive bands cannot generate the same boundary minute. The final two intervals have unequal lengths; their probability masses should not be mistaken for their per-minute intensities. The late-night boundaries are assumptions rather than exact timetable cutoffs. The time anchor is configurable, and adding a duration to the anchor automatically handles the change of date at midnight.
+
+The first readiness time alone is insufficient to describe temporal flexibility. Suppose a student is ready at 21:00 but agrees to board a taxi until 21:30. It would be incorrect to assume that the student is also willing to stand alone outside for the entire half hour. We distinguish three quantities:
+\[
+ b_i=a_i+5\text{ min},\qquad h_i=a_i+30\text{ min},\qquad W_i\text{ drawn individually}.
+\]
+The five-minute allowance permits a student to remain at the origin briefly and coordinate their walk with their partner. The thirty-minute window constrains the subsequent boarding time, and the individual cap $W_i$ controls the wait at the meeting point. The two common windows are scenario assumptions. Setting the five-minute allowance to zero reproduces exact walk departures, while increasing it can move more waiting to the origin without necessarily reducing the total elapsed time.
+
+\subsubsection{Acceptable modes and first choices}
+
+We distinguish a mode that a student would accept from the mode they would choose if several were available. This distinction matters because the optimization should be allowed to propose a second choice when it makes a feasible match possible, while still recognizing a first choice when it can be satisfied.
+
+The final calibration subset initially contains 16 respondents accepting both public transport and taxi, four accepting taxi only, one accepting public transport only and one accepting neither. One respondent accepting both modes also states that they would not take a shared taxi. We resolve this conflict before aggregation by removing taxi from that respondent's accepted set. The resulting frequencies are 15, four, two and one, respectively. An empty set remains in the population and counts toward the denominator of coverage.
+
+The final questionnaire also records first choices, making the earlier uniform preference assumption unnecessary. Among the 15 respondents retaining both modes, four prefer public transport and 11 prefer taxi. All four taxi-only respondents prefer taxi; of the two public-transport-only respondents, one prefers public transport and one reports no preference. The respondent accepting neither reports public transport as a first choice, which cannot override the empty hard-constraint set. We therefore record no usable preference in that case. The generator draws from these conditional frequencies using a separate seeded random stream. A missing preference is represented by \texttt{None}; no artificial first choice is imposed.
+
+\subsubsection{Taxi budgets: a bounded Gaussian distribution}
+
+A taxi match is only feasible if both participants can afford their own contribution. The reported positive budget frequencies are one observation at 6 euros, five at 10, ten at 15, one at 20, three at 30 and one at 40. These are individual maximum contributions, not the price of the entire taxi. As in the original calibration, all positive hypothetical budget answers in the subset are retained, including those from respondents who do not accept taxi in their mode set; budgets are assigned only to taxi-eligible synthetic requests.
+
+We could draw directly from these six reported values. This would preserve the empirical frequency distribution, but it would also place ten of the twenty-one observations at exactly 15 euros, producing a discrete affordability threshold in the simulation. We instead smooth the reported values using a Gaussian distribution. Expanding the frequencies into 21 observations $x_j$, the implementation computes the sample mean and standard deviation:
+\[
+ \widehat\mu=\frac{1}{21}\sum_{j=1}^{21}x_j\simeq16.95,\qquad
+ \widehat\sigma=\sqrt{\frac{1}{20}\sum_{j=1}^{21}(x_j-\widehat\mu)^2}\simeq8.52.
+\]
+A Gaussian has unbounded support, so drawing directly from it would permit negative budgets and values outside the observed range. We therefore generate $X\sim\mathcal N(\widehat\mu,\widehat\sigma^2)$ and reject the draw whenever $X<6$ or $X>40$. The accepted value is rounded to cents. Equivalently, before rounding, its density is
+\[
+ f_B(x)=\frac{\varphi((x-\widehat\mu)/\widehat\sigma)}{\widehat\sigma[\Phi((40-\widehat\mu)/\widehat\sigma)-\Phi((6-\widehat\mu)/\widehat\sigma)]},\quad 6\le x\le40,
+\]
+with zero density elsewhere. Here $\varphi$ and $\Phi$ are the standard normal density and cumulative distribution function. Rejection sampling is different from clipping: clipping all values below 6 or above 40 would introduce artificial masses at the two endpoints. Truncation changes the mean and variance relative to the untruncated Gaussian, so the sample mean and standard deviation are parameters of the underlying distribution, not exact moments of the generated budgets.
+
+The bounds are taken from the observed positive values, rather than representing proven limits for the population. The Gaussian shape is a smoothing assumption and cannot be validated from such a small sample. The code also handles a zero standard deviation and equal bounds as deterministic cases. Increasing budgets would admit additional taxi options; widening the distribution without changing the bounds would change the share of people near the affordability thresholds in a less direct way.
+
+\subsubsection{Waiting, detours and walking tolerance}
+
+We considered smoothing the reported tolerance distributions as well, but the implementation preserves their discrete categories. A student reporting zero willingness to wait alone or to incur a detour represents a qualitatively different constraint. A continuous distribution would generally eliminate the probability of exactly zero unless a separate point mass were introduced. The discrete empirical draw retains these responses without imposing an additional model.
+\begin{table}[htbp]\centering
+\caption{Reported constraint frequencies (each column totals 22).}\label{tab:limits}
+\begin{tabular}{rrr}\toprule
+Threshold (min)&Maximum pickup wait&Maximum travel detour\\\midrule
+0&1&1\\5&3&3\\10&6&8\\15&8&7\\20&2&2\\25&0&1\\30&2&0\\\bottomrule\end{tabular}\end{table}
+The open-ended answer of more than twenty minutes of detour is represented by 25 minutes. This replacement is a scenario assumption, not the observed precise tolerance of that respondent. Waiting limits are converted into seconds, so a person with a five-minute cap can wait exactly five minutes but no longer. Each generated student is also assigned a maximum personal pickup walk of 500 metres. Unlike the waiting and detour distributions, this is a common scenario constant. The effect of individual walking preferences remains to be studied.
+
+The attributes are sampled separately from their marginal distributions, apart from the explicit dependence between taxi eligibility and taxi budgets and between accepted modes and first choice. This is convenient because the available inputs are aggregated, but it loses possible dependence between origin, departure hour, willingness to pay and travel tolerance. For example, students departing after the last train may have systematically different mode preferences. The model does not recover such relationships.
+
+\subsection{Pairwise matching: constructing feasible shared journeys}
+
+\subsubsection{Spatial compatibility and the meaning of 500 metres}
+
+For $n$ requests, the candidate generator considers the $n(n-1)/2$ unordered pairs. Considering unordered pairs avoids treating $(i,j)$ and $(j,i)$ as distinct partnerships. We first remove pairs with different destinations or with origins separated by more than a configurable radius $R$.
+
+To compute geographical separation, we use the Haversine formula. For coordinates expressed in radians, let
+\[
+ q=\sin^2\!\left(\frac{\phi_j-\phi_i}{2}\right)+\cos\phi_i\cos\phi_j\sin^2\!\left(\frac{\lambda_j-\lambda_i}{2}\right),\qquad
+ d(o_i,o_j)=2(6371000)\arcsin\sqrt{q}.
+\]
+The radius of the Earth is expressed in metres. We retain the pair when $d(o_i,o_j)\le R$. The default is $R=500$ metres and the experiments compare 200, 500 and 1000 metres. This is a maximum separation between the origins, not a minimum shared-travel distance. The 500-metre personal walking cap is a separate constraint that remains fixed in the radius experiments. The distinction matters: two people a kilometre apart could each walk about 500 metres to an intermediate point, while two people whose origins are much closer may still have no acceptable pedestrian route to a proposed pickup. The radius is a computational and behavioural screening rule, not a guarantee of accessibility.
+
+\subsubsection{Finding a meeting point}
+
+Identifying a compatible pair does not tell either participant where to go. The first geometric solution is to use the midpoint of their coordinates. For nearby origins, the arithmetic mean of the latitudes and the mean along the shorter longitude interval give a simple approximation to a point halfway between them. The longitude calculation also handles the antimeridian, although this is immaterial in Paris. When origins coincide, their common coordinate is used.
+
+The midpoint is useful as a baseline because it requires no venue database and distributes straight-line walking distance approximately equally. However, it need not be on a street, in a public place or at a location accessible to a taxi. We therefore also consider named meeting venues stored in \texttt{data/meeting\_venues.csv}. These have geographical coordinates and opening intervals. For catalog venues, the initial filter requires the straight-line distance to each origin to be within both the radius and that student's personal walking cap (when defined). The actual walking constraints are checked again later. Opening intervals must contain both pickup arrival times; intervals crossing midnight are supported. A venue that is open when one student arrives but closed when the other arrives is not accepted.
+
+We use two distinct candidate-generation models. In estimated mode, the midpoint and nearby catalog venues are evaluated for both common transport modes. Walking distance is approximated using the Haversine distance to the pickup and the duration is calculated as $\lceil d/1.25\rceil$ seconds. The assumed walking speed of 1.25 metres per second corresponds to 4.5 kilometres per hour. Rounding upward avoids underestimating duration by a fraction of a second. Straight-line distance ignores barriers, road crossings and the geometry of the pedestrian network. In routed mode, walking journeys are obtained from PRIM and their route distances are used when checking the personal walking cap.
+
+Public transport introduces another consideration: the meeting point should allow the students to continue on a compatible itinerary. The routed model first evaluates the supplied station candidates and public venues. A station used as a direct meeting point is subject to a stricter 200-metre walking limit for each participant. The rationale of such a restriction is to avoid making students undertake a long solitary walk just to meet at the station, although its precise numerical value is a design assumption. A route of 180 metres for one student and 230 metres for the other fails this station-specific check even though both distances are below their general 500-metre cap.
+
+If no named transit pickup is feasible, the model examines the solo routes. When both students board at the same stop coordinates, it obtains their walking paths towards that stop. If both walks satisfy the station threshold, they may meet there. Otherwise it looks for a common coordinate on the two walking paths more than 10 metres from the stop. This lower bound distinguishes a genuinely earlier point on the walk from a coordinate effectively at the station. It is not a minimum distance that the whole journey must be shared. The first matching vertex along one path is chosen, and the shared onward route is checked to ensure it still boards at the intended stop. The point is not certified as public or safe. Exact equality of geometry vertices is restrictive: two paths may physically overlap even though their sampled coordinates differ.
+
+For taxi journeys, the routed model first tries named venues and checks the associated walking, temporal and affordability constraints. If none produces a feasible taxi plan, the midpoint is tried as a fallback. This order gives priority to known venues without ruling out otherwise possible taxi journeys. Transit and taxi are evaluated separately, so failure of one mode does not eliminate a viable alternative in the other mode. The fallback is only examined when no preceding option for that mode succeeds; consequently, the search does not enumerate every geographically possible pickup. A viable named venue may prevent the algorithm from examining a better midpoint.
+
+\subsubsection{Coordinating departure times}
+
+Once a meeting point $m$ is proposed, we know or estimate the time $t_i(m)$ that each student needs to walk there. It is tempting to check whether their departure windows overlap and use the beginning of that overlap. This would overlook the fact that two people can leave at different times and reach the same point simultaneously, or leave at the same time and arrive several minutes apart.
+
+Let $a_i$ be the earliest walk departure, and $b_i$ its latest allowable value. The earliest possible joint meeting time is
+\[
+ T=\max(a_i+t_i(m),a_j+t_j(m)).
+\]
+For each participant, we choose a walk start $s_i$ as late as possible while still reaching the meeting by $T$ and respecting the individual deadline $b_i$:
+\[
+ s_i=\min\{b_i,T-t_i(m)\},\qquad A_i=s_i+t_i(m).
+\]
+By construction, $s_i\ge a_i$ for valid request windows, and at least one participant arrives at $T$. The wait alone at pickup is $w_i=T-A_i$, and the proposed meeting passes only if $w_i\le W_i$ and $w_j\le W_j$. The meeting must also precede the earliest boarding deadline, $T\le\min(h_i,h_j)$.
+
+For example, suppose A is ready at 21:00 and needs five minutes to reach the pickup, while B cannot reach it until 21:10. With a five-minute flexibility window, A can leave at 21:05 and meet B without waiting alone. With an exact 21:00 departure, A arrives at 21:05 and waits five minutes. If A has declared a three-minute pickup-wait limit, the exact-departure option fails even though the flexible version succeeds. Both versions can have the same final arrival time, which explains why waiting alone and elapsed journey time must be measured separately.
+
+In routed mode, walking durations obtained at readiness are reused when moving the departure time. We do not repeatedly request time-dependent walking routes for every permissible departure. The scheduler considers the earliest achievable joint meeting, rather than searching all later joint times. It may consequently miss a later feasible rendezvous, for example if a venue opens shortly after the earliest meeting. After the meeting, a transit journey must actually board by the deadline. The estimated model has no timetable and treats a feasible meeting as the start of the common ride, so it cannot detect a missed last train.
+
+\subsubsection{Comparing shared and solo journeys}
+
+A student may accept a nearby pickup and a short wait but reject an itinerary that adds too much travel time. We therefore require a solo reference journey for routed comparisons. For each accepted mode, the baseline is the earliest-arriving itinerary returned by the router when the student is ready at their original location. We deliberately compare shared and solo travel in the same mode to separate the effect of coordination from the effect of switching mode. This baseline is not necessarily the fastest or preferred alternative across all modes, and the solo transit query does not apply the same boarding cutoff.
+
+Let $F$ be the arrival time of the shared itinerary and $F_i^0$ the solo arrival time. The additional travel time used in the hard detour constraint is
+\[
+ \delta_i=\max\{0,t_i(m)+(F-T)-(F_i^0-a_i)\}.
+\]
+We require $\delta_i\le D_i$. This definition includes the walk to the pickup and the onward journey, but excludes time spent waiting before meeting, whether at the origin or at the pickup. Waiting at the pickup is governed by its own constraint. For instance, a five-minute pickup walk followed by a 47-minute shared onward journey, relative to a 40-minute solo journey, gives a 12-minute detour; a ten-minute cap rejects the plan. When a detour cap exists but the routed solo baseline is unavailable, the plan is also rejected rather than assuming zero detour.
+
+For evaluation, we use a separate measure of actual time saved, $F_i^0-F$. This includes the effect of delayed departures and waiting before meeting. In the estimated model, the assumed ride duration is identical for shared and solo journeys in the same mode, so the hard travel detour reduces to the pickup walk. Total elapsed time, in contrast, includes all delay before the shared ride. This is why the two metrics should not be interchanged.
+
+\subsubsection{Public transport routing and taxi prices}
+
+The routed model uses the Île-de-France Mobilités PRIM journey planner. Requests use longitude-first API coordinates and local Paris date-times. The adapter asks for direct walking routes when computing the pickup walk and requires a public transport section for a transit itinerary. Among the returned journeys satisfying the supplied constraints, it retains the earliest arrival. The route representation preserves times, walking distances and geometry when returned, and information about transit stops and legs. Caching identical requests avoids unnecessary repeated calls, particularly when comparing several radii on the same simulated population. The router supplies scheduled itineraries rather than an exhaustive search over all possible transport paths.
+
+PRIM is not used to obtain live taxi quotes or road routes. Instead, we simulate the taxi journey using a fixed in-vehicle duration of 30 minutes and a distance-based fare model. Let $d$ denote the straight-line distance from pickup to destination in kilometres, $t$ the assumed driving time in minutes, and $\gamma(h)$ a multiplier depending on the pickup hour. The total fare in euros before rounding is
+\[
+ C=(4+0.85d+0.25t)\gamma(h),\qquad
+ \gamma(h)=\begin{cases}1.75&h=1,\\1&\text{otherwise}.\end{cases}
+\]
+The rates and duration are fictional scenario inputs. They were calibrated to reproduce approximately a 50-euro fare for a 20-kilometre, 30-minute trip at 01:00. The ordinary fare for this example is 28.50 euros and the multiplied fare rounds to 49.88 euros. The multiplier applies throughout 01:00--01:59. It represents a simplified peak-price scenario, not a measured Uber surge function. Straight-line distance is a proxy for driving distance; traffic, vehicle availability and taxi approach times are not represented.
+
+In estimated mode, one fare is generated per taxi-eligible pair using the midpoint and later readiness hour, then reused for all its meeting-point candidates. In routed mode the estimate uses the particular candidate pickup and actual meeting hour. This difference can matter near the hourly multiplier boundary and for venues located away from the midpoint. Neither implementation is a live booking or pricing service.
+
+The fare must be divided between both participants. We choose an equal split because it is transparent and requires no further negotiation. With an even number of cents, each pays exactly half. With an odd number, the code tries both allocations of the remaining cent and accepts one if it respects both budgets. A pair is feasible only when $c_i+c_j=C$ (in common units) and $c_i\le B_i$, $c_j\le B_j$. For a 49.88-euro ride, each needs a budget of at least 24.94 euros. An unequal split could potentially make a pair feasible even when the equal split fails, provided the combined budgets cover the fare. We do not implement this alternative because it would require an additional allocation rule for contributions and would introduce questions of fairness and reporting incentives. Public transport fare is assumed to be 3 euros per student in the comparison, irrespective of subscriptions or actual tickets.
+
+\subsection{Pairwise matching: allocation algorithms and objectives}
+
+\subsubsection{A graph of feasible trip options}
+
+The previous stage produces concrete options, rather than simply a list of people who live close to each other. An option contains the two student identifiers, transport mode, pickup coordinates, scheduled walk starts and durations, proposed meeting or departure window, and taxi contributions when relevant. Routed options also retain the solo journeys, pickup walks and shared itinerary. Several distinct options may connect the same two students because they can use different modes or meeting points.
+
+Let $E$ be this set of feasible options and $V$ the set of requests. We can represent the market as an undirected multigraph, with students as vertices and options as edges. For each edge $e\in E$, define $x_e=1$ if the option is selected and zero otherwise. A valid assignment satisfies
+\[
+ x_e\in\{0,1\},\qquad \sum_{e\ni i}x_e\le1\quad\forall i\in V.
+\]
+Since every edge contains exactly two students, coverage is $2\sum_e x_e$. It is possible for a student with several feasible options to remain unmatched because choosing one of their partners would prevent a different pair from forming. This is precisely the allocation problem that remains after the compatibility checks.
+
+\subsubsection{From greedy matching to exact maximum coverage}
+
+The first allocation rule is greedy: scan the candidate list and select an option whenever neither student has already been assigned. This provides a straightforward baseline, but the order in which candidates are encountered can affect the result. Consider four students A, B, C and D with feasible partnerships B--C, A--B and C--D. If B--C is encountered first, greedy selects it and cannot select either of the other two edges. Only two students are matched. Choosing A--B and C--D instead matches all four.
+
+This example led us to separate finding a feasible allocation from maximizing the number of students served. The exact coverage problem is
+\[
+ \max_x\sum_{e\in E}x_e\quad\text{subject to}\quad \sum_{e\ni i}x_e\le1,\quad x_e\in\{0,1\}.
+\]
+The implementation in \texttt{matching/max\_coverage.py} solves it recursively. Given the set $S$ of still available students, choose one student $i$. Either leave $i$ unmatched or assign them to any available partner $j$ through an edge $e$. The recurrence for the number of pairs is
+\[
+ H(S)=\max\left\{H(S\setminus\{i\}),\ \max_{e=(i,j),\,j\in S\setminus\{i\}}[1+H(S\setminus\{i,j\})]\right\},\quad H(\varnothing)=0.
+\]
+Every valid matching either contains an edge incident to $i$ or leaves $i$ unmatched, so the recurrence exhausts the possibilities. Removing both endpoints guarantees that no student receives two assignments. The solver caches solutions indexed by the remaining set of student identifiers, and chooses the smallest identifier as the next student for reproducibility. It can compare different edges connecting the same pair when secondary scores are supplied. The number of possible subsets grows exponentially in the worst case, however. This is suitable for the small batches used in our simulation, but a production implementation would require a more scalable general-graph matching algorithm. The result is exact over the generated candidate set, not over unexamined physical journeys.
+
+\subsubsection{Generalized travel cost and preference satisfaction}
+
+Coverage alone does not distinguish between allocations that serve the same number of people. A pair with a long wait may be chosen over an equally feasible pair with a short wait. To compare the remaining options, we define a generalized cost in euros-equivalent, using monetary fare and time penalties. The estimated model assigns a 50-minute ride to public transport and a 30-minute ride to taxis. If $c_i$ is the fare, $v_i$ the ride duration, $t_i$ the pickup walk and $w_i$ the wait alone (all time quantities in minutes), its individual utility is
+\[
+ u_i^{\mathrm{est}}=-c_i-0.25(v_i+t_i)-0.50w_i.
+\]
+Waiting alone is valued at twice the rate of walking or riding because the platform seeks to avoid leaving students waiting at a pickup. These coefficients correspond to 15 euros per hour of travel and 30 euros per hour of pickup waiting. They are scenario weights, not estimated willingness-to-pay coefficients. The estimated objective does not penalize the delay at the origin directly, even though the elapsed-time metric includes it.
+
+For routed journeys, the code instead uses the entire elapsed time $F-a_i$ and adds a premium for pickup waiting:
+\[
+ u_i^{\mathrm{route}}=-c_i-0.25(F-a_i)-0.25w_i,
+\]
+where the elapsed time is expressed in minutes. The premium makes a minute spent waiting alone cost 0.50 euros in total, since it is already included in elapsed time. This specification accounts for post-meeting transit waits, transfers and time spent at the origin. The two versions of utility therefore differ in their treatment of origin waiting, which limits comparisons across routing modes. The implementation calculates integer scores in sixtieths of a cent to preserve sub-minute penalties without floating-point tie-breaking errors. An edge's utility is the sum of both individual utilities.
+
+These quantities are negative generalized costs. They do not include an explicit benefit from companionship, perceived security or cost savings relative to the student's chosen outside option. A utility-first objective with these absolute negative scores could prefer the empty assignment to any costly match. This was one reason to retain coverage as the primary objective in the current comparisons rather than claiming that the present utility is a complete measure of welfare.
+
+\subsubsection{Lexicographic objectives}
+
+A weighted sum of coverage, waiting and fares would require us to specify how many minutes of waiting or how many euros of expenditure are equivalent to leaving one additional student unmatched. We do not have an empirical basis for this trade-off. Instead, we compare policies that give the objectives explicit priority orders. The solver maximizes a tuple of additive scores for the entire allocation. A later component is considered only when all earlier components tie. It does not optimize the second objective on the students left unmatched by the first objective; it compares alternative complete allocations with equal coverage.
+
+Let $N=2\sum_e x_e$, $W=\sum_e x_e\sum_{i\in e}w_i$, $C=\sum_e x_e\sum_{i\in e}c_i$, $D=\sum_e x_e\sum_{i\in e}\delta_i$, and $U=\sum_e x_e\sum_{i\in e}u_i$. Define $P$ as the number of selected pairs for which both students receive their declared first-choice mode. The seven exact policies are:
+\begin{table}[htbp]\centering
+\caption{Lexicographic objectives, in decreasing priority.}\label{tab:objectives}
+\begin{tabular}{ll}\toprule
+Policy & Maximized score tuple\\\midrule
+Coverage only & $(N)$\\
+Coverage, wait & $(N,-W)$\\
+Coverage, fare, wait & $(N,-C,-W)$\\
+Coverage, wait, fare & $(N,-W,-C)$\\
+Coverage, detour, wait & $(N,-D,-W)$\\
+Coverage, utility & $(N,U)$\\
+Recommendation & $(N,P,U)$\\\bottomrule\end{tabular}\end{table}
+
+The recommendation rule introduces mutual first-choice satisfaction explicitly. A pair in which both people prefer the chosen mode contributes one to $P$; a pair where only one person's first choice is satisfied contributes zero. This is a particular notion of preference satisfaction, distinct from maximizing the total number of individual first choices. At equal coverage, a mutually preferred taxi may be chosen even when the generalized cost would favour public transport. Utility resolves ties only after the mutual-preference score. The platform prototype also exposes feasible alternatives for individual students. These alternatives are not a second simultaneous allocation: accepting an alternative involving an already assigned partner would require coordination or rematching.
+
+\subsubsection{Properties of the mechanism}
+
+The feasibility checks guarantee that every selected option satisfies the implemented hard constraints for both participants, given the generated data, routing results and model assumptions. The equal taxi split is budget balanced at the level of a quoted trip, and the matching constraint prevents double assignment. Neither statement implies that the model guarantees physical safety or that every student prefers a shared journey to travelling independently.
+
+Maximum coverage is guaranteed by the exact recursion over $E$. In particular, every maximum-cardinality matching is maximal: no edge can be added between two unmatched students without violating maximum coverage. The greedy rule is maximal after scanning all candidates, but need not have maximum cardinality. For each lexicographic policy, the implementation also guarantees optimality of the corresponding secondary score among allocations tied on the preceding objectives. Under a fixed coverage level, maximizing the sum of individual utilities rules out a strict Pareto improvement in those same modeled utilities that preserves coverage, since such an improvement would raise the sum. This is a conditional statement, not a proof of Pareto efficiency in the full market with outside options.
+
+Individual rationality in its economic sense requires comparing each selected outcome with the student's outside option. Hard-constraint feasibility and acceptance of the mode are necessary safeguards, but do not establish that inequality. We have not defined or estimated a complete utility for the outside option and the benefit of companionship. Similarly, stability would require that there be no pair of students who both prefer some joint alternative to their current assignments. Maximum coverage and the aggregate utility objectives do not enforce this condition. A full stability analysis would need individual rankings over partners, modes, meeting points and being unmatched, which the present survey calibration does not provide.
+
+The treatment of fairness is also incomplete. Minimizing total wait can concentrate inconvenience on a few students, even when individual limits are respected. The 90th percentile helps describe this issue but is not itself optimized. Equal fare division is transparent, yet it may exclude students with a lower budget who could participate under an unequal division. Finally, no strategy-proofness result is established. Reporting a higher budget, a different first choice or a wider availability window can change the candidate set and the assigned outcome. The mechanism assumes truthful reports; it does not demonstrate that truth-telling is a dominant strategy.
+
+\subsection{Experimental evaluation of pairwise matching}
+
+The experimental pipeline generates one batch of requests, constructs the candidate set once, and evaluates all eight policies (the greedy baseline and seven exact policies) on those same candidates. This is necessary because comparing algorithms on independent populations could confuse differences in the allocation mechanism with differences in the availability of compatible pairs. A seeded pseudorandom generator supplies reproducible batches. With one explicitly seeded trial the seed is used directly; with multiple trials a seeded generator produces the individual batch seeds. The radius comparison repeats the sequence at each radius. The personal walking cap remains 500 metres throughout.
+
+The main entry point is \texttt{simulation/experiments.py}. Configuration constants are centralized in \texttt{simulation/config.py}; the request generator, feasibility and routing functions, objective functions and matching routines are separate modules. This makes it possible to modify a modelling assumption without rewriting the allocation mechanism. Tests cover representative matching and route cases, including a situation where greedy misses the maximum coverage, walking and meeting-point constraints, and routed options. In the uploaded snapshot, 13 tests passed and one live PRIM test was skipped. These tests provide evidence about the implemented behaviour, not about the realism of the model.
+
+We evaluate coverage as the number of assigned students divided by the total number of requests, including requests without an accepted mode and batches without matches. For each matched student, we calculate pickup wait, pickup walk duration, elapsed itinerary duration, fare, utility, and time saved relative to the same-mode solo journey. The 90th percentile of pickup wait uses the nearest-rank convention and includes students who wait zero minutes. The slower share counts students with negative time savings among those for whom a solo comparison is available. Observations are pooled at the student level across trials rather than taking an unweighted mean of batch-level averages. This prevents a batch with two matches from contributing as much to a conditional mean as a batch with twelve matches.
+
+\subsubsection{Estimated-model results}
+
+We ran 100 trials of 16 fictional requests per trial, using seed 42 and estimated routing. This gives 1600 request observations for each radius, with identical generated populations across the radius sweep. The command used was
+\begin{verbatim}
+python -m simulation.experiments --students 16 --trials 100
+  --seed 42 --compare-radii
+\end{verbatim}
+The line break above is for typesetting; the command is entered on one line. No live PRIM timetable or taxi quote was used in this experiment.
+
+Table~\ref{tab:results} compares the allocation policies at the default radius of 500 metres. All eight rules cover 266 of 1600 requests (16.625\%). The greedy baseline happens to achieve the maximum coverage for these batches at this radius; this does not establish its optimality on other graphs. At 1000 metres the exact rules cover 404 students while greedy covers 400.
+
+At equal coverage the priorities affect the quality of the assignment. Minimizing waiting reduces mean pickup wait from 2.41 to 2.10 minutes relative to coverage alone. Minimizing fare gives a mean fare of 4.56 euros. The detour-first rule achieves the lowest mean pickup walk, 1.96 minutes, consistent with the estimated model's detour definition. The utility-first tie-break achieves the highest mean utility, whereas the recommendation rule has the shortest mean elapsed time (49.44 minutes) and highest mean fare (6.83 euros). The latter is consistent with the observed preference for taxi among respondents accepting both modes. The output does not directly count mutual first-choice satisfaction.
+
+All matched students in this estimated experiment arrive later than their same-mode solo comparison. This result should not be read as evidence that real shared trips always take longer. The estimated model gives shared and solo rides identical in-vehicle times, then adds pickup walking and synchronization delay only to the shared journey. Except for a zero-delay, zero-walk case, a negative time saving follows mechanically. Taxi cost sharing and companionship are the potential compensating benefits, but the simulation does not quantify the latter. Actual transport routing is required to investigate more varied travel-time outcomes.
+
+\begin{table}[htbp]\centering\small
+\caption{Estimated routing, 500 m radius, 100 trials of 16 requests (seed 42). Conditional averages per matched student. Wait, walk, elapsed, P90 and savings are in minutes; fare and utility in euros-equivalent (fare in euros). Every compared student is slower than the same-mode solo baseline.}\label{tab:results}
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrrrrrr}\toprule
+Policy&Matched&Coverage&Wait&Walk&Elapsed&Fare&Utility&P90 wait&Savings\\\midrule
+Greedy&266&16.625\%&2.28&2.04&53.30&4.72&$-18.08$&9.00&$-6.46$\\
+Coverage&266&16.625\%&2.41&2.07&53.33&4.81&$-18.20$&10.00&$-6.64$\\
+Coverage, wait&266&16.625\%&2.10&2.20&53.12&4.80&$-18.08$&8.00&$-6.43$\\
+Coverage, fare, wait&266&16.625\%&2.15&2.18&53.59&4.56&$-17.96$&9.00&$-6.45$\\
+Coverage, wait, fare&266&16.625\%&2.10&2.20&53.26&4.72&$-18.03$&8.00&$-6.42$\\
+Coverage, detour, wait&266&16.625\%&2.46&1.96&53.27&4.80&$-18.20$&10.00&$-6.58$\\
+Coverage, utility&266&16.625\%&2.17&2.06&53.50&4.56&$-17.94$&9.00&$-6.35$\\
+Recommendation&266&16.625\%&2.27&2.10&49.44&6.83&$-19.23$&9.00&$-6.51$\\\bottomrule\end{tabular}}
+\end{table}
+
+
+
+
+\subsubsection{Understanding the low matching rate}
+
+Having obtained a matching rate of only 16.625\%,
+we wanted to understand whether this result was primarily
+due to the allocation mechanism or to the difficulty of
+constructing feasible shared journeys in the first place.
+
+To investigate this question, we used the diagnostic
+functions developed for our simulation dashboard.
+For each unmatched student, the algorithm identifies
+the potential partnership that progresses furthest
+through the feasibility checks and records the
+constraint preventing its formation. Students with
+feasible partners who have already been assigned
+are identified separately.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Reasons for remaining unmatched under the
+    recommendation policy, at a radius of 500 metres.}
+    \label{tab:unmatched_reasons}
+    \begin{tabular}{lrr}
+        \toprule
+        Reason & Count & Share \\
+        \midrule
+        Excessive waiting alone & 894 & 67.02\% \\
+        Origins too far apart & 204 & 15.29\% \\
+        No accepted transport mode & 86 & 6.45\% \\
+        Excessive detour & 49 & 3.67\% \\
+        Taxi over budget & 47 & 3.52\% \\
+        No common transport mode & 25 & 1.87\% \\
+        Compatible partners already assigned & 18 & 1.35\% \\
+        Boarding deadline exceeded & 8 & 0.60\% \\
+        Meeting venue closed & 3 & 0.22\% \\
+        \midrule
+        Total & 1334 & 100\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Interestingly, geographical proximity is not the main
+obstacle in our reference scenario. Excessive waiting
+alone accounts for 67.02\% of unmatched requests,
+compared with 15.29\% for excessive distance between
+origins.
+
+This can partly be explained by the distribution of
+departure times over a seven-hour period, combined
+with relatively small batches of 16 students and
+limited individual departure flexibility.
+
+Only 18 unmatched students had a feasible partner
+who was assigned to someone else. This suggests that
+the main difficulty lies in constructing a sufficiently
+dense graph of feasible partnerships rather than in
+selecting an optimal allocation from that graph.
+
+From a market design perspective, increasing market
+thickness and improving temporal coordination may
+therefore be more effective than further refining
+the allocation objective alone.
+
+These proportions depend on the order of the feasibility
+checks and the diagnostic rule used to assign one reason
+to each unmatched student. Several constraints may
+simultaneously prevent a partnership, so the results
+should not be interpreted as independent causal effects.
+
+
+\subsubsection{Interactive simulation dashboard}
+
+To better understand the behaviour of the matching
+mechanism beyond aggregate performance indicators,
+we developed an interactive simulation dashboard
+in \texttt{simulation/visualize.py}.
+
+The dashboard can be launched locally using
+
+\begin{verbatim}
+python -m simulation.visualize
+\end{verbatim}
+
+The interface allows us to generate synthetic markets
+and modify several modelling assumptions directly,
+including the number of students, the geographical
+matching radius, departure flexibility, the boarding
+window and maximum walking distances. It also allows
+us to switch between estimated routing and routing
+through the PRIM API.
+
+The geographical representation displays student
+origins, potential meeting points, feasible partnerships
+and the matches selected by each allocation policy.
+Individual requests can be inspected alongside their
+transport preferences, budgets and temporal constraints.
+
+For each allocation policy, the dashboard reports
+matching coverage, waiting times, walking durations,
+journey durations, fares and utility. Students who
+remain unmatched are accompanied by an explanation
+of the constraint preventing a feasible match or
+the allocation of their potential partners.
+
+The dashboard directly calls the Python functions used
+in our experimental pipeline, rather than implementing
+a separate matching algorithm. It therefore provides
+a tool for inspecting individual outcomes, identifying
+the limitations of our modelling assumptions and
+understanding the results of our parametric studies.
+
+
+
+\subsection{Assumptions, simplifications and limitations of pairwise matching}
+
+The assumptions fall into three categories. The zone weights, readiness-band weights, mode-set frequencies, positive budget observations and discrete waiting and detour limits come from the available survey aggregates. The Gaussian smoothing, within-zone uniform draws and the independent sampling of most attributes are statistical modelling choices. The numerical walking caps, time windows, estimated ride durations, fare model, utility coefficients are scenario assumptions. These categories must remain distinct when interpreting the results. In particular, the 500-metre screening radius and walking cap should not be presented as empirically established behavioural thresholds.
+
+The most consequential simplification is that the platform operates on batches of fictional requests for one destination. Actual requests arrive and expire over time; retaining a student in the pool to wait for a future match may have costs that a static matching cannot represent. The experiments do not capture cancellations, no-shows, changes in preferences, incomplete participation, or the effects of reputation and verification. The survey is small, and independently drawing marginals may create combinations of attributes that seldom occur in practice. The chosen batch size of 16 and the assumed spatial and temporal distribution are therefore part of the experimental scenario, not estimates of the number of simultaneous real users.
+
+Meeting-point generation is another restriction. A Haversine radius is useful as a prefilter but cannot guarantee a walkable route. The limited venue catalog, potentially outdated opening hours and restrictive exact-coordinate shared-path fallback can miss feasible locations. Midpoints and shared path vertices have no certified public-access or safety status. The scheduler examines an earliest joint meeting rather than the full time window. The exact solver can only select from the resulting finite candidate set. Improving the coverage of the candidate graph may therefore have a larger effect than changing the allocation policy alone.
+
+The estimated routing comparison cannot establish the availability of late-night transport, while the routed implementation depends on the itineraries returned by PRIM. The taxi model uses straight-line distance, a constant car journey time and an artificial one-hour price multiplier. It does not account for actual road distance, traffic, driver arrival or live fares. The conditional preference draw uses stated first choices, but the constant utility coefficients are not fitted to individual choice data. Finally, the present generalized cost omits a value for companionship and a fully specified outside option, so economic welfare, individual rationality, stability and incentive compatibility cannot be inferred from the numerical rankings.
+
+The results in Table~\ref{tab:results} should consequently be read as a controlled comparison of allocation objectives within the implemented two-person model. They show how different priorities change the distribution of outcomes while preserving coverage. They do not establish the effectiveness of the platform in an operational market.
+
+\subsection{Extension to larger groups}
+% TODO: Group feasibility, collection/drop-off order, cost sharing, hypergraph and optimization.
+
+\subsection{Parametric studies}
+\subsubsection{Sensitivity to the origin radius}
+Table~\ref{tab:radius} reports the radius sensitivity of the recommendation rule. Coverage rises from 72 to 266 and then to 404 matched students, while mean pickup walking time rises from 0.89 to 3.02 minutes. A wider radius increases the set of potentially compatible origins, but personal walking limits remain unchanged. Even at 1000 metres only about one quarter of requests receive an assignment. These results concern synthetic batches, not the probability of adoption in a real market.
+\begin{table}[htbp]\centering\small
+\caption{Radius sensitivity of the recommendation policy (100 trials). Time in minutes, fare in euros.}\label{tab:radius}
+\begin{tabular}{rrrrrrrr}\toprule
+$R$ (m)&Matched&Coverage&Wait&Walk&Elapsed&Fare&Time saved\\\midrule
+200&72&4.5\%&2.15&0.89&47.99&6.92&$-5.21$\\
+500&266&16.625\%&2.27&2.10&49.44&6.83&$-6.51$\\
+1000&404&25.25\%&2.32&3.02&50.34&6.91&$-7.47$\\\bottomrule\end{tabular}\end{table}
+
+\subsubsection{Live-routing comparison : implementation of PRIM routing}
+
+While estimated routing allows us to conduct large
+numbers of reproducible simulations without repeatedly
+querying an external service, its assumptions do
+not adequately represent the complexity of the
+Parisian transport network.
+
+We therefore implemented a second routing mode
+using the PRIM API provided by Île-de-France Mobilités.
+This integration is already available in the Python
+prototype and can be selected either through the
+command-line experimental pipeline or directly
+through the simulation dashboard.
+
+Unlike the estimated model, PRIM routing provides
+pedestrian routes, scheduled public transport
+itineraries, walking distances, departure and arrival
+times, boarding stations and connections.
+
+These elements allow the algorithm to evaluate
+the feasibility of a shared journey using the actual
+transport network rather than relying exclusively
+on geographical distances and fixed journey durations.
+
+The routed implementation also constructs individual
+reference journeys, against which shared itineraries
+can be compared. Taxi fares and driving durations,
+however, remain simulated.
+
+We developed automated tests to verify the processing
+of walking itineraries, boarding deadlines across
+midnight, API authentication errors and the
+construction of shared routed journeys.
+
+The full test suite contains 14 tests, of which 13
+passed in our latest local verification. The remaining
+test requires a live connection to the PRIM API and
+was not executed during this verification.
+
+The PRIM integration provides the infrastructure
+for a more realistic evaluation of the matching
+mechanism, although the aggregate numerical results
+presented in this report are obtained using the
+estimated routing model.
+\subsubsection{Additional sensitivity studies}
+% TODO: Market thickness, departure flexibility, fare and utility coefficients, fairness and stability.
+
+
+
+
+\section{Towards a real-world implementation of Together}
+
+If we hope to turn Together into a real platform someday,
+our main priority is to ensure a safe and trustworthy
+environment in which students feel comfortable traveling
+with others. We therefore discuss the functionalities
+and security measures that we would integrate into
+a real-world application.
+
+To make this possible in the long term, we must also
+consider the financial sustainability of the platform,
+ensuring that its operating costs can be covered while
+keeping the service accessible to all students.
+
+
+
+\subsection{Security and trust}
+
+The willingness of students to travel with strangers
+depends largely on the level of trust they place in
+the platform and its users. To address the concerns
+identified in our survey, we propose several safety
+and trust measures.
+
+Users would verify their identity through their university
+email address and could provide feedback after each
+journey, building a reputation system over time. They
+would also be able to specify companion preferences
+and report or block inappropriate users.
+
+To protect personal information, only approximate
+locations would be shared before mutual acceptance of
+a match. Meeting points would prioritize public,
+accessible and well-lit locations. Every match would
+require the explicit acceptance of both participants,
+while last-minute cancellations would trigger a
+notification and an automatic search for an alternative
+companion.
+
+The matching mechanism would also be updated in real
+time as new requests and cancellations occur. These
+measures aim to reduce information asymmetry, increase
+trust and encourage participation, contributing to
+the thickness and reliability of the market.
+
+
+
+\subsection{Costs}
+
+We distinguish between initial development costs,
+recurring fixed costs and variable costs that depend
+on the activity of the platform.
+
+\subsubsection{Initial development costs}
+
+According to INSEE, the average hourly labour cost in
+the French market services sector was 44.20 euros in
+2025, including employer contributions.\footnote{
+\url{https://www.insee.fr/fr/statistiques/9036065}}
+A study on mobile application development processes
+(2014) reports typical development durations of 6 to
+18 weeks.\footnote{\url{https://sciup.org/15014658}}
+To translate these durations into development hours,
+we consider the simplified scenario of one full-time
+developer working 35 hours per week.
+
+However, AI-assisted programming could reduce development
+effort. Peng et al. (2023)\footnote{
+\url{https://arxiv.org/abs/2302.06590}}
+observed a 55.8\% reduction in task completion time,
+while Cui et al. (2026)\footnote{
+\url{https://doi.org/10.1287/mnsc.2025.00535}}
+reported a 26.08\% increase in completed tasks across
+4,867 software developers. Conversely, Becker et al.
+(2025)\footnote{
+\url{https://arxiv.org/abs/2507.09089}}
+observed a 19\% increase in task completion time among
+experienced developers working on established open-source
+repositories.
+
+Let $H_0$ denote the development hours without AI,
+$g$ the productivity gain and $c$ the hourly labour cost.
+Assuming an unchanged workload and comparable output
+quality, we obtain
+
+\[
+    H_{\mathrm{AI}} = \frac{H_0}{1+g},
+    \qquad
+    C_{\mathrm{dev}} = c \times H_{\mathrm{AI}}
+\]
+
+Informed by the results of Cui et al. (2026), we consider
+a reference productivity gain of 25\%, corresponding
+to a 20\% reduction in development time.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Estimated development effort and labour costs
+    with and without AI assistance.}
+    \label{tab:development_costs}
+    \begin{tabular}{rrrrr}
+        \toprule
+        & \multicolumn{2}{c}{Development effort (hours)}
+        & \multicolumn{2}{c}{Labour costs (\texteuro)} \\
+        \cmidrule(lr){2-3}
+        \cmidrule(lr){4-5}
+        Initial & Without AI & With AI & Without AI & With AI \\
+        weeks & $H_0$ & $H_{\mathrm{AI}}$
+        & $cH_0$ & $cH_{\mathrm{AI}}$ \\
+        \midrule
+        6  & 210 & 168 & 9,282  & 7,425.60 \\
+        12 & 420 & 336 & 18,564 & 14,851.20 \\
+        18 & 630 & 504 & 27,846 & 22,276.80 \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    {\footnotesize Estimates assume one full-time developer,
+    a 35-hour working week, an hourly labour cost of
+    44.20 euros and a 25\% productivity gain.
+    AI tool expenditure is excluded.}
+\end{table}
+
+For our reference scenario, we retain 12 weeks, the
+midpoint of the reported development duration interval.
+This gives an estimated initial labour cost of
+approximately 14,850 euros. If development is carried
+out voluntarily by the founding team, this represents
+an opportunity cost rather than direct financial
+expenditure. These figures remain illustrative, since
+the actual development effort and productivity gains
+for Together have not yet been measured.
+
+\subsubsection{Fixed costs}
+
+To estimate recurring expenses, we consider a possible
+technical architecture based on existing cloud services
+and their published tariffs.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Published tariffs for the proposed technical
+    infrastructure.}
+    \label{tab:operating_costs}
+    \begin{tabular}{llr}
+        \toprule
+        Expense & Provider & Published price \\
+        \midrule
+        Database and authentication
+        & \href{https://supabase.com/pricing}{Supabase}
+        & \$25/month \\
+        Python algorithm hosting
+        & \href{https://render.com/hosting/python}{Render}
+        & \$7/month \\
+        Domain name
+        & \href{https://www.ovhcloud.com/fr/domains/}{OVHcloud}
+        & 7.79 euros/year \\
+        iOS distribution
+        & \href{https://developer.apple.com/programs/}{Apple}
+        & \$99/year \\
+        Android distribution
+        & \href{https://developer.android.com/developer-verification/guides/faq}{Google}
+        & \$25 (once) \\
+        Database backups
+        & Supabase & Included \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Let $e$ denote the exchange rate expressed in euros
+per US dollar. Using the European Central Bank reference
+exchange rate of 25 November 2026, we obtain
+$e=1/1.0935$.\footnote{
+\url{https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html}}
+
+The monthly fixed infrastructure cost is therefore
+
+\[
+    F_{\mathrm{tech}}
+    = e\left(25+7+\frac{99}{12}\right)
+    + \frac{7.79}{12}
+    \approx 37.46 \text{ euros/month}
+\]
+
+This corresponds to approximately 450 euros per year,
+excluding taxes and the one-time Android registration
+fee. Maintenance and user support are assumed to be
+provided voluntarily during the initial deployment.
+
+\subsubsection{Variable costs}
+
+For public transport routing, Together relies on the
+PRIM API provided by Île-de-France Mobilités, offering
+1,000 free daily requests by default, with the possibility
+of extending this quota to 20,000 requests upon
+approval.\footnote{
+\url{https://prim.iledefrance-mobilites.fr/fr/notre-offre}}
+We therefore consider a public transport routing cost
+of zero for our initial deployment, provided these
+quotas are respected.
+
+Payment processing represents a significant variable
+cost given the small fees considered. While Stripe
+charges 1.5\% plus 0.25 euros per transaction,\footnote{
+\url{https://stripe.com/en-fr/pricing}}
+Stancer offers a rate of 0.7\% plus 0.15 euros.\footnote{
+\url{https://www.stancer.com/fr/tarifs}}
+
+Fixed transaction fees are particularly costly in our
+case, as we envisage charging a small commission per
+successful match. We therefore favour payment providers
+without fixed transaction fees, such as SumUp, which
+charges 2.5\% for online payments.\footnote{
+\url{https://www.sumup.com/fr-fr/tarifs}}
+This allows us to retain approximately 97.5\% of gross
+revenue, provided the minimum payment amount is respected.
+If this threshold is not reached, users could purchase
+match credits in advance or accumulate several match
+fees before making a single payment.
+
+We exclude additional usage-dependent expenses
+from our preliminary analysis.
+
+\subsection{Funding models}
+
+Our objective is not necessarily to maximize profit,
+but to generate enough revenue to cover operating costs
+while maintaining sufficient participation. We consider
+three possible funding models:
+
+\begin{enumerate}
+    \item \textbf{Pay per match:} users pay a small fee
+    each time they are successfully matched with a
+    travel companion.
+
+    \item \textbf{Subscription:} users pay a fixed monthly
+    fee in exchange for unlimited access to the matching
+    service.
+
+    \item \textbf{Institutional funding:} universities or
+    local authorities subsidize the platform as part of
+    their efforts to improve student safety and mobility,
+    allowing users to access the service free of charge.
+\end{enumerate}
+
+For Together, financial sustainability cannot be considered
+independently of market thickness, since the usefulness
+of the platform depends on the availability of compatible
+travel companions.
+
+\subsubsection{Pay per match}
+
+To assess the financial potential of Together, we asked
+respondents how much they would be willing to pay for a
+successful match, independently of transportation costs.
+While 31.1\% would not pay for the service, 68.9\% would
+pay at least 0.20 euros and 57.4\% at least 0.50 euros.
+
+However, willingness to pay alone is insufficient to
+estimate revenue. Someone willing to pay two euros but
+using Together once a month may generate less revenue
+than someone willing to pay 0.50 euros and using it
+every week. We therefore combine each respondent's
+willingness to pay with their expected frequency of use.
+
+Weekly use is approximated by $52/12$ requests per month
+(as there are 52 weeks in a year), one to three monthly
+uses by two requests (the midpoint of the interval),
+and occasional use by 0.5 requests per month
+(the assumed midpoint between zero and one).
+Respondents who are unsure or would not use Together
+are assigned zero monthly requests.
+
+Let $w_i$ denote respondent $i$'s maximum willingness to
+pay, $f_i$ their expected monthly usage frequency, and
+$p$ the price per successful match. Assuming that every
+request results in a successful and accepted match,
+estimated monthly gross revenue is given by
+
+\[
+    R_0(p) = p \sum_{i=1}^{61}
+    f_i \mathbf{1}_{\{w_i \geq p\}}.
+\]
+
+Respondents whose willingness to pay is below the proposed
+price are assumed not to purchase the service and therefore
+generate no revenue.
+
+We compare the four positive price levels proposed in
+the survey. Detailed calculations for each pricing
+scenario are presented in
+Appendix~\ref{app:financial_analysis}.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Changes in estimated monthly gross revenue
+    and participation across pricing scenarios.}
+    \label{tab:pricing_changes}
+    \begin{tabular}{rrrrr}
+        \toprule
+        & Active & Monthly & Revenue & Participation \\
+        Price & paying users & revenue & change & change \\
+        \midrule
+        0.20 & 34 & 14.63 & --        & --        \\
+        0.50 & 28 & 30.92 & +111.3\%  & -17.6\%   \\
+        1.00 & 16 & 35.33 & +14.3\%   & -42.9\%   \\
+        2.00 & 7  & 37.33 & +5.7\%    & -56.3\%   \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    {\footnotesize Relative changes are calculated with
+    respect to the preceding pricing scenario.
+    Active paying users are respondents willing to pay
+    the proposed price and assigned a positive expected
+    frequency of use. Monetary values are expressed
+    in euros.}
+\end{table}
+
+Table~\ref{tab:pricing_changes} reveals a trade-off
+between revenue and participation. Increasing the price
+from 0.20 to 0.50 euros more than doubles estimated
+revenue while reducing the potential active paying
+population by 17.6\%. However, doubling the price from
+0.50 to one euro generates only 14.3\% more revenue
+while reducing this population by 42.9\%.
+
+Although two euros maximizes estimated revenue under
+the assumption of perfect matching success, a higher
+price could discourage participation and consequently
+reduce the probability of finding a suitable companion.
+
+To account for this effect, we introduce $q_i(p)$,
+the probability that a request from respondent $i$
+at price $p$ results in a successful and accepted
+match. The revenue function becomes
+
+\[
+    R(p) = p \sum_{i=1}^{61}
+    f_i q_i(p) \mathbf{1}_{\{w_i \geq p\}}.
+\]
+
+Estimating $q_i(p)$ would require introducing individual
+willingness to pay into our synthetic population and
+rerunning the matching algorithm for each pricing
+scenario.
+
+As a first approximation, we could use the average
+matching rate obtained from our simulations. However,
+assuming a constant matching rate would only reduce
+revenues proportionally, without capturing the effect
+of pricing on market thickness.
+
+Among the prices considered, 0.50 euros appears to
+offer a reasonable preliminary compromise between
+revenue potential and participation.
+
+\subsubsection{Subscription}
+
+A monthly subscription would provide Together with a
+more predictable source of revenue and remove the
+marginal financial cost of requesting an additional
+match.
+
+However, a subscription may discourage occasional users,
+particularly given the uncertainty of finding a suitable
+companion. Since our survey does not directly measure
+willingness to pay for a subscription, we cannot reliably
+estimate demand for this funding model. We therefore
+consider illustrative subscription prices in the
+break-even analysis.
+
+\subsubsection{Institutional funding}
+
+Given the objectives of Together in terms of student
+safety and mobility, another possibility would be to
+obtain financial support from universities or local
+authorities.
+
+This funding model would allow students to access the
+platform free of charge, removing a financial barrier
+to participation and potentially increasing market
+thickness. However, its sustainability would depend on
+the willingness of institutions to provide recurring
+financial support.
+
+\subsubsection{Comparison of funding models}
+
+Let $F$ denote monthly fixed costs, $V$ monthly variable
+costs and $R$ monthly gross revenue. The minimum condition
+for operational financial sustainability is
+
+\[
+    R \geq F+V
+\]
+
+For our initial deployment, we consider Together as a
+volunteer-based platform, without direct labour expenditure
+for development and maintenance. Based on our previous
+cost analysis, we retain
+
+\[
+    F_{\mathrm{tech}} = 37.46 \text{ euros/month}
+    \qquad V = 0.025R
+\]
+
+assuming that payment processing is the only non-zero
+variable cost included for user-funded models.
+
+The minimum monthly gross revenue required to cover
+these expenses is therefore
+
+\[
+    R^* = \frac{37.46}{1-0.025}
+    \approx 38.42 \text{ euros/month}
+\]
+
+For a price $p$ per successful match or per monthly
+subscription, the minimum number of paid matches
+or subscribers is given by
+
+\[
+    N^*(p) =
+    \left\lceil
+    \frac{F_{\mathrm{tech}}}{0.975p}
+    \right\rceil
+\]
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Operational break-even thresholds across
+    funding models.}
+    \label{tab:funding_comparison}
+    \begin{tabular}{llr}
+        \toprule
+        Funding model & Price (\texteuro) & Monthly requirement \\
+        \midrule
+        Pay per match & 0.20 & 193 paid matches \\
+                      & 0.50 & 77 paid matches \\
+                      & 1.00 & 39 paid matches \\
+                      & 2.00 & 20 paid matches \\
+        \midrule
+        Subscription  & 1.00 & 39 subscribers \\
+                      & 2.00 & 20 subscribers \\
+                      & 5.00 & 8 subscribers \\
+        \midrule
+        Institutional funding & Free access
+        & 37.46 euros \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    {\footnotesize Institutional funding assumes a direct
+    transfer without payment processing fees. Subscription
+    prices are illustrative scenarios. Paid matches are
+    counted per matched participant.}
+\end{table}
+
+Comparing these thresholds with the revenue estimates
+obtained from our survey, we observe that none of the
+four pay-per-match scenarios would cover the basic
+infrastructure costs within the surveyed population,
+even under the assumption of perfect matching success.
+Financial sustainability through user payments would
+therefore require a larger user base, a sufficiently
+high matching rate, or complementary institutional
+funding.
+
+Given the relatively low fixed infrastructure costs,
+institutional funding appears particularly attractive
+for the initial deployment of Together. An annual
+contribution of approximately
+
+\[
+    12F_{\mathrm{tech}}
+    = 12 \times 37.46
+    \approx 450 \text{ euros}
+\]
+
+would cover the estimated recurring technical infrastructure
+while allowing students to access the platform free
+of charge.
+
+This would help develop market thickness without making
+revenue directly dependent on matching success. Once
+Together has established a sufficiently large user base,
+alternative or complementary revenue models could be
+reconsidered.
+
+Our analysis remains preliminary, as it excludes paid
+labour, taxes, insurance, additional usage-dependent
+expenses and the recovery of initial development costs.
+The estimated break-even thresholds should therefore
+be interpreted as minimum financial requirements for
+a volunteer-based deployment rather than a complete
+assessment of long-term profitability.
+
+
+
+
+
+
+
+
+\newpage
+\section*{Conclusion}
+
+
+
+
+
+
+
+
+\clearpage
+\begin{thebibliography}{99}
+
+% Market Design course material
+
+\bibitem{koriyama2026matching}
+Koriyama, Y. (2026).
+\textit{Market Design -- Lecture 1: Matching}.
+Lecture notes, École Polytechnique, October 2026.
+
+\bibitem{koriyama2026onesided}
+Koriyama, Y. (2026).
+\textit{Market Design -- Lecture 2: One-sided Matching}.
+Lecture notes, École Polytechnique, October 2026.
+
+\bibitem{boyerkoriyama2026}
+Boyer, P., and Koriyama, Y. (2026).
+\textit{ECO557 -- Market Design}.
+Course syllabus, École Polytechnique.
+
+\bibitem{roth2015}
+Roth, A. E. (2015).
+\textit{Who Gets What -- and Why:
+The New Economics of Matchmaking and Market Design}.
+Houghton Mifflin Harcourt.
+
+% Academic literature
+
+\bibitem{jorgensen2007}
+J{\o}rgensen, M., and Shepperd, M. (2007).
+A Systematic Review of Software Development Cost
+Estimation Studies.
+\textit{IEEE Transactions on Software Engineering},
+33(1), 33--53.
+\url{https://doi.org/10.1109/TSE.2007.256943}
+
+\bibitem{peng2023}
+Peng, S., Kalliamvakou, E., Cihon, P., and Demirer, M.
+(2023).
+The Impact of AI on Developer Productivity:
+Evidence from GitHub Copilot.
+\textit{arXiv preprint}.
+\url{https://arxiv.org/abs/2302.06590}
+
+\bibitem{cui2026}
+Cui, Z. K., et al. (2026).
+The Effects of Generative AI on High-Skilled Work:
+Evidence from Three Field Experiments with Software
+Developers.
+\textit{Management Science}.
+\url{https://doi.org/10.1287/mnsc.2025.00535}
+
+\bibitem{becker2025}
+Becker, J., et al. (2025).
+Measuring the Impact of Early-2025 AI on Experienced
+Open-Source Developer Productivity.
+\textit{arXiv preprint}.
+\url{https://arxiv.org/abs/2507.09089}
+
+\bibitem{mobile2014}
+An Investigation into Mobile Application Development
+Processes: Challenges and Best Practices (2014).
+\url{https://sciup.org/15014658}
+
+% Institutional sources
+
+\bibitem{insee2026}
+INSEE (2026).
+French labour cost statistics for 2025.
+\url{https://www.insee.fr/fr/statistiques/9036065}
+
+\bibitem{ecb2026}
+European Central Bank (2026).
+Euro Foreign Exchange Reference Rates.
+\url{https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html}
+
+\bibitem{prim}
+Île-de-France Mobilités.
+Plateforme régionale d'information pour la mobilité
+(PRIM): API services and access conditions.
+\url{https://prim.iledefrance-mobilites.fr/fr/notre-offre}
+
+% Technical and commercial sources
+
+\bibitem{supabase}
+Supabase. Pricing.
+\url{https://supabase.com/pricing}
+
+\bibitem{render}
+Render. Python Hosting.
+\url{https://render.com/hosting/python}
+
+\bibitem{ovh}
+OVHcloud. Domain Name Pricing.
+\url{https://www.ovhcloud.com/fr/domains/}
+
+\bibitem{apple}
+Apple. Apple Developer Program.
+\url{https://developer.apple.com/programs/}
+
+\bibitem{googleplay}
+Google. Android Developer Verification.
+\url{https://developer.android.com/developer-verification/guides/faq}
+
+\bibitem{stripe}
+Stripe. Pricing.
+\url{https://stripe.com/en-fr/pricing}
+
+\bibitem{stancer}
+Stancer. Pricing.
+\url{https://www.stancer.com/fr/tarifs}
+
+\bibitem{sumup}
+SumUp. Pricing.
+\url{https://www.sumup.com/fr-fr/tarifs/}
+
+
+
+\end{thebibliography}
+
+
+
+
+
+
+
+
+
+
+\clearpage
+\appendix
+
+\begin{center}
+    \LARGE\textbf{Appendices}
+\end{center}
+
+\section{Detailed pricing and revenue analysis}
+\label{app:financial_analysis}
+
+The following tables present the estimated monthly gross
+revenue for each pricing scenario, broken down by expected
+frequency of use. Paying users are respondents whose stated
+willingness to pay is at least the proposed price, regardless
+of their expected usage frequency. All monetary values are
+expressed in euros. Monthly revenue is calculated assuming that every intended
+use results in a successful and accepted match.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Estimated monthly gross revenue at a price
+    of 0.20 euros per matched user.}
+    \label{tab:monthly_revenue_020}
+    \begin{tabular}{lrrrrr}
+        \toprule
+        & & Mean & Uses & Paying & Monthly \\
+        Expected frequency & $n$ & WTP & /month & users & revenue \\
+        \midrule
+        About once a week
+        & 9 & 0.86 & 4.33 & 8 & 6.93 \\
+        1--3 times a month
+        & 22 & 0.75 & 2.00 & 17 & 6.80 \\
+        Less than once a month
+        & 14 & 0.42 & 0.50 & 9 & 0.90 \\
+        Not sure
+        & 6 & 0.67 & 0 & 3 & 0.00 \\
+        Would not use it
+        & 10 & 0.42 & 0 & 5 & 0.00 \\
+        \midrule
+        Total & 61 & 0.63 & -- & 42 & 14.63 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Estimated monthly gross revenue at a price
+    of 0.50 euros per matched user.}
+    \label{tab:monthly_revenue_050}
+    \begin{tabular}{lrrrrr}
+        \toprule
+        & & Mean & Uses & Paying & Monthly \\
+        Expected frequency & $n$ & WTP & /month & users & revenue \\
+        \midrule
+        About once a week
+        & 9 & 0.86 & 4.33 & 7 & 15.17 \\
+        1--3 times a month
+        & 22 & 0.75 & 2.00 & 14 & 14.00 \\
+        Less than once a month
+        & 14 & 0.42 & 0.50 & 7 & 1.75 \\
+        Not sure
+        & 6 & 0.67 & 0 & 3 & 0.00 \\
+        Would not use it
+        & 10 & 0.42 & 0 & 4 & 0.00 \\
+        \midrule
+        Total & 61 & 0.63 & -- & 35 & 30.92 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Estimated monthly gross revenue at a price
+    of 1.00 euro per matched user.}
+    \label{tab:monthly_revenue_100}
+    \begin{tabular}{lrrrrr}
+        \toprule
+        & & Mean & Uses & Paying & Monthly \\
+        Expected frequency & $n$ & WTP & /month & users & revenue \\
+        \midrule
+        About once a week
+        & 9 & 0.86 & 4.33 & 4 & 17.33 \\
+        1--3 times a month
+        & 22 & 0.75 & 2.00 & 8 & 16.00 \\
+        Less than once a month
+        & 14 & 0.42 & 0.50 & 4 & 2.00 \\
+        Not sure
+        & 6 & 0.67 & 0 & 3 & 0.00 \\
+        Would not use it
+        & 10 & 0.42 & 0 & 2 & 0.00 \\
+        \midrule
+        Total & 61 & 0.63 & -- & 21 & 35.33 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Estimated monthly gross revenue at a price
+    of 2.00 euros per matched user.}
+    \label{tab:monthly_revenue_200}
+    \begin{tabular}{lrrrrr}
+        \toprule
+        & & Mean & Uses & Paying & Monthly \\
+        Expected frequency & $n$ & WTP & /month & users & revenue \\
+        \midrule
+        About once a week
+        & 9 & 0.86 & 4.33 & 2 & 17.33 \\
+        1--3 times a month
+        & 22 & 0.75 & 2.00 & 5 & 20.00 \\
+        Less than once a month
+        & 14 & 0.42 & 0.50 & 0 & 0.00 \\
+        Not sure
+        & 6 & 0.67 & 0 & 1 & 0.00 \\
+        Would not use it
+        & 10 & 0.42 & 0 & 1 & 0.00 \\
+        \midrule
+        Total & 61 & 0.63 & -- & 9 & 37.33 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\end{document}
+
+
+
+
