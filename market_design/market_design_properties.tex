@@ -1,0 +1,136 @@
+\section{Market design properties}
+\label{sec:market-design-properties}
+
+The allocation rule can only use the journeys that pass the feasibility
+checks. This distinction matters when we interpret an unmatched request. A
+student may have a feasible partner who is assigned elsewhere, or may enter an
+evening in which every possible partner would require a journey outside the
+student's constraints. In the first case, the assignment can change who
+travels with whom. In the second, the relevant design decision is how to make
+more compatible requests available at the same time.
+
+We use market thickness to examine that second problem. Other properties
+raise questions at different stages of the mechanism. Once feasible trips
+exist, efficiency concerns how many students the assignment covers and how
+it trades off waiting and travel costs among assignments with the same
+coverage. Stability asks whether two students would prefer an available trip
+together to their assigned outcomes, including their solo options.
+Feasibility enforces the reported hard limits, while individual rationality
+also requires comparing the overall value of a proposed trip with travelling
+alone. Fairness concerns who has access to feasible trips and who is assigned
+conditional on having one. Incentive analysis asks whether changing a
+reported preference can improve the outcome when evaluated using the
+student's actual preferences. The experiment below measures thickness. The
+other properties require their own comparisons.
+
+\subsection{Market thickness and participation}
+\label{subsec:market-thickness}
+
+\paragraph{From the diagnosis to the experiment.}
+In the earlier 16-request dashboard experiment, 1,334 of 1,600 requests
+were unmatched. Excessive solo waiting was recorded as the main reason for
+67\% of those unmatched requests. Only 18 of the 1,334 were classified as
+having a feasible partner who had already been assigned. The diagnostic
+assigned one reason to each unmatched request, so the 67\% describes the
+frequency of that label. It cannot estimate how many requests would become
+matchable if students waited longer, since the same pair can fail on several
+constraints.
+
+One response would be to loosen the wait limit. That would change the
+journey students are being asked to accept, even though the limit is meant to
+reflect their willingness to wait alone. Another would be to coordinate
+departures within students' existing flexibility. We first asked a simpler
+question. If more students make requests during the same evening, how much
+does the matching rate improve while we keep their individual constraints and
+the distribution of departure times fixed? A larger pool gives each student
+more opportunities to encounter someone leaving from a nearby location at a
+compatible time.
+
+\paragraph{Implementation and comparison.}
+The script \verb|market_design/01_market_thickness.py| runs the existing
+request generator and matcher at 8, 16, 24 and 32 requests per evening. We
+simulate 500 evenings at each size with seed 42, the same evening anchor,
+estimated routing and a maximum origin separation of 500 metres. The
+separate personal pickup-walk cap and each generated student's acceptable
+modes, budget, waiting and detour limits follow the existing model. The
+recommendation first maximizes the number of matched students. Among
+assignments with equal coverage it prefers more pairs in which both students
+get their first-choice mode, then higher total estimated utility.
+
+The experiment reuses the same sequence of evening seeds at each market
+size. For a given seed, the request generator draws students in order, so
+the first 16 requests in the larger batches are the same requests as in
+the batch of 16. This lets us measure whether those students benefit when
+we add requests, as well as how the overall rate changes. A student counts
+as matched when the recommendation assigns them a trip. A student has zero
+feasible partners when they do not appear in the simulator's candidate
+options. The remaining unmatched students have at least one feasible
+option, but receive no recommendation. For each size we calculate the
+mean coverage over evenings and an approximate 95\% confidence interval
+using the variation in coverage across evenings. These intervals describe
+simulation uncertainty conditional on the model.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Matching outcomes at the 500 m origin radius with estimated routing.
+Each row uses 500 simulated evenings. All entries other than the number of
+requests are percentages of requests.}
+\label{tab:market-thickness}
+\begin{tabular}{rrrrr}
+\toprule
+Requests & Matched & 95\% interval & No feasible partner & Feasible, unmatched \\
+\midrule
+ 8 &  9.10 &  7.87--10.33 & 90.55 & 0.35 \\
+16 & 16.75 & 15.70--17.80 & 81.85 & 1.40 \\
+24 & 22.23 & 21.22--23.24 & 75.58 & 2.19 \\
+32 & 27.06 & 26.13--27.99 & 69.84 & 3.09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What changes when the market grows.}
+Doubling participation from 16 to 32 requests raises coverage from 16.75\%
+to 27.06\%, a gain of 10.31 percentage points. For the first 16 students in
+those same evenings, coverage rises from 16.75\% to 27.38\%. The increase
+therefore also appears among the students who were already in the market
+before it grew. At the same time, the share with zero feasible partners
+falls by 12.01 percentage points. The share with a feasible option who
+remain unmatched increases from 1.40\% to 3.09\%, because some feasible
+options compete for the same students. Average pickup waiting among
+matched students changes from 2.52 to 2.44 minutes. Since the set of matched
+students also changes, those averages describe the trips selected at each
+size.
+
+The earlier report gives 16.625\% for 100 evenings of 16 requests. A rerun
+of that setting with the current code and seed 42 yields 15.50\%. The
+source of the difference has yet to be established. The participation
+comparison in Table~\ref{tab:market-thickness} uses a single code version,
+the same routing mode and the same seeds at every size.
+
+\paragraph{Computational cost.}
+We time each simulated evening from request generation through candidate
+construction and evaluation of all eight policies. At 8, 16, 24 and
+32 requests, mean execution time was 0.7, 2.0, 4.2 and 8.8 milliseconds
+on the benchmark machine. The corresponding 95th percentiles were 1.1,
+3.2, 6.7 and 19.4 milliseconds. The longer upper tail at 32 requests
+matters because the exact matcher explores possible assignments among
+remaining students, and the work it does varies with the feasible graph.
+Larger sizes can be supplied explicitly. The default ends at 32 after
+larger trial batches slowed substantially.
+
+The following command writes the results to CSV and produces a runtime
+graph with Matplotlib. The script also accepts PRIM as a routing option.
+The results here use estimated routing, so the timing figures exclude
+external timetable lookups and do not measure live service latency.
+
+\begin{verbatim}
+python -m market_design.01_market_thickness \
+  --timing-plot execution_time.png > market_thickness.csv
+\end{verbatim}
+
+Even at 32 requests, close to seven in ten students have zero feasible
+partners under the simulated departure and origin patterns. This leaves an
+open design question for the next experiment. At a fixed participation
+level, would coordinated departure slots within students' existing
+flexibility create more feasible trips?
