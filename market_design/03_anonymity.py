@@ -15,7 +15,7 @@ from itertools import permutations
 from math import isclose
 from random import Random
 
-from market_design.result_csv import result_csv
+from market_design._result_csv import result_csv
 from simulation.experiments import compare_matchers, synthetic_scenario
 
 
@@ -128,9 +128,11 @@ def main():
     fields = tuple(results["student_ids"])
     with result_csv(__file__) as output:
         writer = csv.writer(output)
-        writer.writerow(("perturbation", *fields))
+        writer.writerow(("students_per_evening", "evenings", "seed", "permutations_per_evening",
+                         "perturbation", *fields))
         for name, counts in results.items():
-            writer.writerow((name, *(counts[field] for field in fields)))
+            writer.writerow((args.students, args.trials, args.seed, args.permutations,
+                             name, *(counts[field] for field in fields)))
 
 
 if __name__ == "__main__":

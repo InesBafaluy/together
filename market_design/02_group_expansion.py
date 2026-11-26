@@ -12,7 +12,7 @@ from itertools import combinations
 from math import ceil
 from random import Random
 
-from market_design.result_csv import result_csv
+from market_design._result_csv import result_csv
 from model.feasibility import taxi_shares_fit_budgets
 from model.meeting_points import load_meeting_venues, venue_open_for_meetup
 from model.users import distance_metres
@@ -141,9 +141,11 @@ def main():
     total_requests = args.students * args.trials
     with result_csv(__file__) as output:
         writer = csv.writer(output)
-        writer.writerow(("extra_capacity", "matched_requests", "total_requests", "match_rate", "added_matches"))
+        writer.writerow(("students_per_evening", "evenings", "seed", "extra_capacity",
+                         "matched_requests", "total_requests", "match_rate", "added_matches"))
         for capacity, count in enumerate(matched_totals):
-            writer.writerow((capacity, count, total_requests, count / total_requests, count - matched_totals[0]))
+            writer.writerow((args.students, args.trials, args.seed, capacity, count,
+                             total_requests, count / total_requests, count - matched_totals[0]))
 
 
 if __name__ == "__main__":

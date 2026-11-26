@@ -1,7 +1,7 @@
 """Test unilateral misreports in Together's estimated-routing recommendation.
 
 Run from the repository root:
-    python -m market_design.strategy_proofness
+    python -m market_design.07_strategy_proofness
 
 Rates use eligible student-evenings as the denominator. The same truthful
 evenings are reused for every field. A successful deviation must pass the
@@ -16,10 +16,9 @@ from datetime import timedelta
 from random import Random
 from statistics import median
 
-from market_design.result_csv import result_csv
-from model.utility import pickup_walk_start
-from simulation.config import SYNTHETIC_TAXI_RIDE_MINUTES
-from simulation.experiments import compare_matchers, simulated_fare, synthetic_scenario
+from market_design._result_csv import result_csv
+from market_design._trip_utility import recommendation, shared_cost, solo_cost
+from simulation.experiments import compare_matchers, synthetic_scenario
 
 
 def misreports(student):
@@ -58,56 +57,6 @@ def misreports(student):
     for value in sorted(values - {current}):
         direction = "tighten" if value < current else "relax"
         yield f"walk-start flexibility: {direction}", replace(student, latest_walk_departure=value)
-
-
-def recommendation(views, student):
-    options = views.get(student.student_id)
-    return options.recommended if options is not None else None
-
-
-def shared_cost(pair, student):
-    """Return individual generalized cost in euros, or None if truly infeasible."""
-    index = pair.student_ids.index(student.student_id)
-    mode = pair.transport_mode
-    start = pickup_walk_start(pair, student)
-    departure = pair.departure_window[0]
-    walk = pair.pickup_walk_seconds[index]
-    wait = (departure - start).total_seconds() - walk
-    if (
-        mode not in student.acceptable_modes
-        or not student.earliest_departure <= start <= (
-            student.latest_walk_departure or student.earliest_departure
-        )
-        or departure > student.latest_departure
-        or wait < 0
-        or (student.max_pickup_wait_seconds is not None and wait > student.max_pickup_wait_seconds)
-    ):
-        return None
-
-    if mode == "taxi":
-        fare = pair.taxi_shares_cents[index]
-        if fare > student.max_taxi_share_cents:
-            return None
-        ride = SYNTHETIC_TAXI_RIDE_MINUTES
-    else:
-        fare, ride = 300, 50
-    return (fare + 25 * (ride + walk / 60) + 50 * wait / 60) / 100
-
-
-def solo_cost(student):
-    """Use the cheapest acceptable estimated solo mode within the taxi cap."""
-    costs = []
-    if "public_transport" in student.acceptable_modes:
-        costs.append((300 + 25 * 50) / 100)
-    if "taxi" in student.acceptable_modes:
-        ride = SYNTHETIC_TAXI_RIDE_MINUTES
-        fare = simulated_fare(
-            student.origin, student.destination, timedelta(minutes=ride),
-            student.earliest_departure.hour,
-        )
-        if fare <= student.max_taxi_share_cents:
-            costs.append((fare + 25 * ride) / 100)
-    return min(costs, default=None)
 
 
 def main():
@@ -165,6 +114,7 @@ def main():
     with result_csv(__file__) as output:
         writer = csv.writer(output)
         writer.writerow([
+            "students_per_evening", "evenings", "seed",
             "field", "eligible_students", "attempts", "infeasible_rate", "new_match_rate",
             "same_mode_cost_gain_rate", "companionship_euros", "comparable_students",
             "profitable_rate", "median_best_gain_euros",
@@ -175,6 +125,7 @@ def main():
                 gains = row[bonus]
                 positive = [gain for gain in gains if gain > 1e-9]
                 writer.writerow([
+                    args.students, args.trials, args.seed,
                     field, eligible, sum(row["attempts"]), sum(row["infeasible"]) / eligible,
                     sum(row["new_match"]) / eligible,
                     sum(gain > 1e-9 for gain in row["same_mode_gain"]) / eligible, bonus,

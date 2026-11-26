@@ -1,6 +1,6 @@
 """Compare each matched student's recommendation with their best priced solo trip."""
 
-from market_design.property_experiment import run
+from market_design._property_experiment import run
 
 
 def measure(assigned, solo, shared, current):

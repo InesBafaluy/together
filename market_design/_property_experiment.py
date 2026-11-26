@@ -5,8 +5,8 @@ from argparse import ArgumentParser
 from collections import Counter
 from random import Random
 
-from market_design.result_csv import result_csv
-from market_design.strategy_proofness import recommendation, shared_cost, solo_cost
+from market_design._result_csv import result_csv
+from market_design._trip_utility import recommendation, shared_cost, solo_cost
 from simulation.experiments import compare_matchers, synthetic_scenario
 
 

@@ -1,7 +1,7 @@
 """Estimate how many requests per evening reach a target match rate.
 
 Install NetworkX and run from the repository root:
-    python -m market_design.coverage_target
+    python -m market_design.08_coverage_target
 """
 
 import csv
@@ -9,7 +9,7 @@ from argparse import ArgumentParser
 from random import Random
 from statistics import mean
 
-from market_design.result_csv import result_csv
+from market_design._result_csv import result_csv
 from simulation.experiments import (
     generate_candidate_pairs,
     load_meeting_venues,
@@ -41,7 +41,7 @@ def main():
     venues = load_meeting_venues()
     with result_csv(__file__) as output:
         writer = csv.writer(output)
-        writer.writerow(["requests", "evenings", "seed", "target", "match_rate",
+        writer.writerow(["students_per_evening", "evenings", "seed", "target", "match_rate",
                          "no_feasible_partner_rate", "target_reached"])
         for students in sorted(set(args.students)):
             rates = []

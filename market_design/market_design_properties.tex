@@ -151,7 +151,7 @@ deviation. The frequency of gains tells us how often the tested deviations
 worked in the simulated evenings.
 
 \paragraph{Experimental procedure.}
-The script \verb|market_design/strategy_proofness.py| uses 500 simulated
+The script \verb|market_design/07_strategy_proofness.py| uses 500 simulated
 evenings with 16 requests each, seed 42, estimated routing and the
 500-metre origin radius. It computes a truthful recommendation once per
 evening. For each student, it changes one field, regenerates the candidate
@@ -260,5 +260,5 @@ fields, coordinated reports by several students and live routing
 remain outside the experiment.
 
 \begin{verbatim}
-python -m market_design.strategy_proofness
+python -m market_design.07_strategy_proofness
 \end{verbatim}

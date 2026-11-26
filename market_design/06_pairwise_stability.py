@@ -1,6 +1,6 @@
 """Count pairs that both strictly prefer the same feasible trip to their outcomes."""
 
-from market_design.property_experiment import run
+from market_design._property_experiment import run
 
 
 def measure(assigned, solo, shared, current):

@@ -21,7 +21,7 @@ from random import Random
 from statistics import mean, stdev
 from time import perf_counter
 
-from market_design.result_csv import result_csv
+from market_design._result_csv import result_csv
 from model.prim import prim_route
 from simulation.experiments import build_routed_plans, compare_matchers, synthetic_scenario
 from simulation.generate_users import generate_requests
@@ -59,14 +59,12 @@ def run_evening(students, seed, start, route):
     )
 
 
-def summarize(students, evenings):
+def summarize(evenings):
     rates, no_partner, feasible_unmatched, cohort, waits = zip(*evenings)
     rate = mean(rates)
     margin = 1.96 * stdev(rates) / sqrt(len(rates)) if len(rates) > 1 else None
     wait_count = sum(len(samples) for samples in waits)
     return {
-        "requests": students,
-        "evenings": len(evenings),
         "match_rate": rate,
         "match_rate_ci95_low": max(0.0, rate - margin) if margin is not None else None,
         "match_rate_ci95_high": min(1.0, rate + margin) if margin is not None else None,
@@ -80,8 +78,8 @@ def summarize(students, evenings):
 
 
 def plot_timings(rows, path, pyplot):
-    rows = sorted(rows, key=lambda row: row["requests"])
-    requests = [row["requests"] for row in rows]
+    rows = sorted(rows, key=lambda row: row["students_per_evening"])
+    requests = [row["students_per_evening"] for row in rows]
     figure, axes = pyplot.subplots(figsize=(8, 4.5), layout="constrained")
     for column, label in (
         ("mean_execution_seconds", "Mean"),
@@ -144,12 +142,15 @@ def main():
                 durations.append(perf_counter() - started)
                 evenings.append(evening)
             p95_index = (95 * len(durations) + 99) // 100 - 1
+            summary = summarize(evenings)
             row = {
-                "routing": args.routing,
+                "students_per_evening": students,
+                "evenings": len(evenings),
                 "seed": args.seed,
+                "routing": args.routing,
                 "start": start.isoformat(),
                 "pickup_radius_m": PICKUP_RADIUS_M,
-                **summarize(students, evenings),
+                **summary,
                 "mean_execution_seconds": mean(durations),
                 "p95_execution_seconds": sorted(durations)[p95_index],
             }
