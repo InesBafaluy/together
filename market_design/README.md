@@ -36,7 +36,7 @@ Get-ChildItem .\market_design\*.py | Where-Object Name -Match '^\d{2}_' | Sort-O
 The files beginning with an underscore are shared code. `_result_csv.py`
 handles output, `_trip_utility.py` scores shared and solo trips, and
 `_property_experiment.py` runs the common experiment for studies 04–06.
-`market_design_properties.tex` is the LaTeX report section.
+The methods and results are summarized in the [main report](../report/main.tex).
 
 ## Interpreting the checks
 

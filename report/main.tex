@@ -999,9 +999,7 @@ The feasibility checks guarantee that every selected option satisfies the implem
 
 Maximum coverage is guaranteed by the exact recursion over $E$. In particular, every maximum-cardinality matching is maximal: no edge can be added between two unmatched students without violating maximum coverage. The greedy rule is maximal after scanning all candidates, but need not have maximum cardinality. For each lexicographic policy, the implementation also guarantees optimality of the corresponding secondary score among allocations tied on the preceding objectives. Under a fixed coverage level, maximizing the sum of individual utilities rules out a strict Pareto improvement in those same modeled utilities that preserves coverage, since such an improvement would raise the sum. This is a conditional statement, not a proof of Pareto efficiency in the full market with outside options.
 
-Individual rationality in its economic sense requires comparing each selected outcome with the student's outside option. Hard-constraint feasibility and acceptance of the mode are necessary safeguards, but do not establish that inequality. We have not defined or estimated a complete utility for the outside option and the benefit of companionship. Similarly, stability would require that there be no pair of students who both prefer some joint alternative to their current assignments. Maximum coverage and the aggregate utility objectives do not enforce this condition. A full stability analysis would need individual rankings over partners, modes, meeting points and being unmatched, which the present survey calibration does not provide.
-
-The treatment of fairness is also incomplete. Minimizing total wait can concentrate inconvenience on a few students, even when individual limits are respected. The 90th percentile helps describe this issue but is not itself optimized. Equal fare division is transparent, yet it may exclude students with a lower budget who could participate under an unequal division. Finally, no strategy-proofness result is established. Reporting a higher budget, a different first choice or a wider availability window can change the candidate set and the assigned outcome. The mechanism assumes truthful reports; it does not demonstrate that truth-telling is a dominant strategy.
+The tests in Section~\ref{sec:market-design-properties} evaluate individual rationality, stability, Pareto efficiency and incentives under explicit assumptions about solo travel and companionship. They also test the effect of arbitrary student labels.
 
 \subsection{Experimental evaluation of pairwise matching}
 
@@ -1164,12 +1162,13 @@ The most consequential simplification is that the platform operates on batches o
 
 Meeting-point generation is another restriction. A Haversine radius is useful as a prefilter but cannot guarantee a walkable route. The limited venue catalog, potentially outdated opening hours and restrictive exact-coordinate shared-path fallback can miss feasible locations. Midpoints and shared path vertices have no certified public-access or safety status. The scheduler examines an earliest joint meeting rather than the full time window. The exact solver can only select from the resulting finite candidate set. Improving the coverage of the candidate graph may therefore have a larger effect than changing the allocation policy alone.
 
-The estimated routing comparison cannot establish the availability of late-night transport, while the routed implementation depends on the itineraries returned by PRIM. The taxi model uses straight-line distance, a constant car journey time and an artificial one-hour price multiplier. It does not account for actual road distance, traffic, driver arrival or live fares. The conditional preference draw uses stated first choices, but the constant utility coefficients are not fitted to individual choice data. Finally, the present generalized cost omits a value for companionship and a fully specified outside option, so economic welfare, individual rationality, stability and incentive compatibility cannot be inferred from the numerical rankings.
+The estimated routing comparison cannot establish the availability of late-night transport, while the routed implementation depends on the itineraries returned by PRIM. The taxi model uses straight-line distance, a constant car journey time and an artificial one-hour price multiplier. It does not account for actual road distance, traffic, driver arrival or live fares. The conditional preference draw uses stated first choices, but the constant utility coefficients are not fitted to individual choice data. The original ranking uses generalized travel cost. Section~\ref{sec:market-design-properties} adds a modeled solo option and varies the assumed value of companionship to examine how these choices affect the property checks.
 
 The results in Table~\ref{tab:results} should consequently be read as a controlled comparison of allocation objectives within the implemented two-person model. They show how different priorities change the distribution of outcomes while preserving coverage. They do not establish the effectiveness of the platform in an operational market.
 
 \subsection{Extension to larger groups}
-% TODO: Group feasibility, collection/drop-off order, cost sharing, hypergraph and optimization.
+
+\texttt{02\_group\_expansion.py} asks whether unmatched students can join a recommended pair. We fix the original pickup, mode, departure and destination, check each newcomer's compatibility with the full group, and redivide the original taxi fare among passengers. An exact search maximizes the number of additions without assigning anyone twice. Over 100 evenings of 16 requests, coverage was 248/1,600 (15.50\%) with pairs only and 253/1,600 (15.81\%) with one or two extra places per pair. The first extra seat added five matches and the second added none. This experiment measures what can be gained by filling seats around fixed plans. A mechanism that forms groups from scratch has a different feasible set.
 
 \subsection{Parametric studies}
 \subsubsection{Sensitivity to the origin radius}
@@ -1227,11 +1226,95 @@ for a more realistic evaluation of the matching
 mechanism, although the aggregate numerical results
 presented in this report are obtained using the
 estimated routing model.
-\subsubsection{Additional sensitivity studies}
-% TODO: Market thickness, departure flexibility, fare and utility coefficients, fairness and stability.
+\subsubsection{Market thickness and the coverage target}
 
+We varied the number of requests arriving in the same simulated evening while reusing the evening seeds and keeping the origin and departure distributions and individual constraints fixed. The thickness study (\texttt{01\_market\_thickness.py}) used 500 evenings per size and the exact recommendation rule. A student with no feasible partner cannot be matched by any allocation on that candidate graph. The remaining unmatched students have a feasible option that competes with another assignment.
 
+\begin{table}[htbp]
+\centering\small
+\caption{Thickness with estimated routing and a 500 m origin radius. Entries after requests are percentages of all requests. Intervals reflect variation across simulated evenings.}
+\label{tab:market-thickness}
+\begin{tabular}{rrrrr}
+\toprule
+Requests & Matched & Approx.\ 95\% interval & No feasible partner & Feasible, unmatched\\
+\midrule
+8  & 9.10 & 7.87--10.33 & 90.55 & 0.35\\
+16 & 16.75 & 15.70--17.80 & 81.85 & 1.40\\
+24 & 22.23 & 21.22--23.24 & 75.58 & 2.19\\
+32 & 27.06 & 26.13--27.99 & 69.84 & 3.09\\
+\bottomrule
+\end{tabular}
+\end{table}
 
+Among the first 16 requests in each evening, coverage also rose from 16.75\% to 27.38\% as the pool doubled. Most unmatched students still lacked a feasible partner at 32 requests. On the recorded benchmark, mean time per evening rose from 1.3 ms at 8 requests to 11.8 ms at 32, including candidate generation and all eight allocation policies. These timings are machine-dependent and exclude live routing. To extend the sweep, \texttt{08\_coverage\_target.py} uses NetworkX maximum-cardinality matching on the same type of feasible-pair graph. It measures coverage without needing to resolve the recommendation's secondary objectives. Across 20 evenings per size, coverage rose from 28.44\% at 32 requests to 64.48\% at 192 and 79.82\% at 1,024. The 80\% target was never reached by the mean at a tested size. These figures describe the synthetic market and the chosen size grid. The 32-request result differs from Table~\ref{tab:market-thickness} because the sweep uses 20 evenings rather than 500. The earlier 100-evening report snapshot records 16.625\% at 16 requests, while the current simulator reproduced 15.50\% on that setting. Each comparison here uses one code revision within the study.
+
+\subsection{Matching properties}
+\label{sec:market-design-properties}
+
+The lectures distinguish the properties of an \emph{allocation} from the incentives created by a \emph{mechanism} \cite{koriyama2026matching,koriyama2026onesided}. We adapted the definitions to a single pool of students. An outcome is a specified trip with a partner or a modeled solo trip. Unlike the lecture's two-sided matching example, choosing a partner here also determines a mode, fare and meeting plan.
+
+\subsubsection{Individual rationality, pairwise stability and Pareto efficiency}
+
+The three checks use the same 500 evenings of 16 requests, seed 42, estimated routing and the 500 m origin radius. We keep the recommendations fixed and evaluate each shared trip using the individual's modeled fare and time costs plus a companionship value $b$ of 0, 2, 5 or 10 euros-equivalent. First-choice labels influence the recommendation but carry no separate utility premium in this evaluation. The outside option is the cheapest priced solo mode under the request's accepted modes and taxi budget. Of 8,000 requests, 1,909 have no priced solo option. The rationality check excludes those cases from its comparison, while the stability and Pareto scripts represent a missing solo score as $-\infty$. This convention can affect the results, especially when an unmatched student has a feasible shared trip.
+
+\begin{itemize}
+\item \textbf{Individual rationality} requires each assigned student to weakly prefer their trip to their outside option. The script \texttt{05\_individual\_rationality.py} counts matched students whose priced solo trip gives strictly higher utility.
+\item \textbf{Pairwise stability} adds the absence of blocking pairs to individual rationality. The script \texttt{06\_pairwise\_stability.py} checks the blocking-pair condition separately. It counts a student pair once if both strictly prefer the same feasible shared option to their respective current outcomes. The implementation also permits a pair already together to block through a different trip option, since contracts include trip details.
+\item \textbf{Pareto efficiency} requires the absence of a feasible reassignment making someone strictly better off and everyone weakly better off. The script \texttt{04\_pareto\_efficiency.py} filters solo and shared options against each student's current utility, then searches exactly for a complete assignment maximizing the number who strictly gain. The reassignment may change coverage or leave an original pair intact.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Allocation checks at four companionship values. Counts use the denominator in each row.}
+\label{tab:allocation-properties}
+\begin{tabular}{lrrrr}
+\toprule
+Measure & $b=0$ & $b=2$ & $b=5$ & $b=10$\\
+\midrule
+Prefer solo (of 1,199 comparable matches) & 1,183 & 489 & 355 & 40\\
+Blocking pairs (of 860 feasible pairs) & 67 & 100 & 116 & 137\\
+Evenings with a blocking pair (of 500) & 59 & 73 & 83 & 96\\
+Pareto-improvable evenings (of 500) & 360 & 58 & 56 & 55\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $b=5$, 29.6\% of comparable matched students prefer solo travel, 16.6\% of evenings have a blocking pair, and 11.2\% admit a Pareto improvement. The first two conditions test different ways a proposed trip can unravel. Raising $b$ makes shared trips more attractive compared with solo travel. It can therefore remove some reasons to decline a recommendation while creating opportunities for currently unmatched students to form blocking pairs. Coverage, mutual first choices and total utility enter the recommendation in that order. Pareto improvements may change the first two scores or improve the value of solo travel, which the recommendation's objective does not include. The Pareto test counts solo departures and rearrangements together.
+
+\subsubsection{Strategy-proofness}
+\label{subsec:strategy-proofness}
+
+Strategy-proofness requires truthful reporting to be a weakly dominant strategy, whatever the other students report \cite{koriyama2026matching}. In \texttt{07\_strategy\_proofness.py}, we rerun the recommendation after changing one student's report at a time. The tested reports switch the preferred mode, hide one acceptable mode, or tighten or relax the taxi cap (by 2 or 5 euros), pickup wait (by 2 or 5 minutes) or latest walk start (by 5 or 10 minutes). Changes stay within the reporting bounds. We score the result under the student's true constraints. An infeasible shared offer is recorded separately, and a solo outcome is scored when the mechanism leaves the student unmatched and a solo option can be priced. Each row counts a student-evening once if any tested change for that field is profitable.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Profitable unilateral misreports by field, as a percentage of comparable student-evenings. The denominator requires a score for the truthful outcome and at least one tested deviation.}
+\label{tab:strategy-proofness}
+\begin{tabular}{lrrrrr}
+\toprule
+Report changed & Comparable & $b=0$ & $b=2$ & $b=5$ & $b=10$\\
+\midrule
+Preferred mode & 5,263 & 3.04 & 2.93 & 2.98 & 3.19\\
+Hide an acceptable mode & 5,263 & 14.78 & 7.16 & 5.91 & 2.60\\
+Taxi cap, tighten & 5,513 & 1.54 & 1.54 & 1.54 & 0.93\\
+Taxi cap, relax & 5,504 & 0.00 & 0.00 & 0.00 & 0.00\\
+Pickup wait, tighten & 5,925 & 2.36 & 2.31 & 1.84 & 0.56\\
+Pickup wait, relax & 6,180 & 0.00 & 0.00 & 0.00 & 0.00\\
+Walk start, tighten & 6,222 & 2.49 & 2.35 & 1.88 & 0.61\\
+Walk start, relax & 5,655 & 0.00 & 0.00 & 0.00 & 0.00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Relaxing the tested limits yielded zero scored gains. Relaxing the walk-start limit generated at least one infeasible offer for 8.79\% of eligible student-evenings. At $b=5$, hiding an acceptable mode worked most often. At $b=10$, switching the preferred mode worked more often than hiding one. One deviation shows why the result does not depend entirely on the assumed solo utility. In evening seed \texttt{1220964237380856478}, student \texttt{S5} reported taxi as their first choice and received a different public transport partner, lowering their individual modeled cost from 18.70 to 17.25 euros-equivalent. Both outcomes were feasible shared public transport trips. The counterexample rules out strategy-proofness under the modeled preferences. The reported rates cover the tested unilateral deviations.
+
+\subsubsection{Anonymity and the limits of the checks}
+
+Anonymity requires that relabeling students relabels the assignment in the same way. We permuted IDs with quotes attached to the original travelers, and separately shuffled input rows, then mapped assignments back to the original students (\texttt{03\_anonymity.py}). Across 100 evenings of 16 requests, neither perturbation changed any selected partner or matched status in 1,000 comparisons per type. An exact three-student tie gives a counterexample. With three identical public transport requests, all three pairings have the same objective values. The rule leaves the holder of ID \texttt{A} unmatched. Four of six ID permutations change the pair, whereas the six row permutations preserve it. This identifies an ID-based tie-break even though the sampled evenings show no changes.
+
+Several lecture concepts require a different test or setting. \emph{Group strategy-proofness} concerns joint misreports that make every member of a coalition weakly better off and at least one strictly better off. The unilateral counterexample already rules out that guarantee for this mechanism, while the experiment leaves the scope for coordinated manipulation unmeasured. \emph{Core stability} asks whether a coalition can improve using feasible alternatives available to its members. Our stability check searches two-person deviations only. The one-sided housing model gives agents initial endowments and top trading cycles trades those endowments. Serial dictatorship gives agents a priority order to select remaining objects. Here a trip requires the cooperation of two participants, and neither occupies the role of an endowed object \cite{koriyama2026onesided}. Similarly, proposing-side optimality and the rural hospital theorem describe comparisons within the set of stable two-sided matchings. Together has a single pool and these experiments do not characterize that set \cite{koriyama2026matching}. The ID test also leaves distributional fairness across locations, budgets and waiting tolerances open.
+
+The scripts for all eight studies are under \texttt{market\_design/} and write CSVs to \texttt{market\_design/results/}. The experiments show where higher participation can improve coverage, and where the recommendation can still be declined, blocked, improved or manipulated. Those are distinct outcomes even in a market where the graph is solved exactly.
 
 \section{Towards a real-world implementation of Together}
 
