@@ -112,6 +112,7 @@ def main():
     if args.trials < 1 or min(args.students) < 1:
         parser.error("--trials and all --students values must be positive.")
 
+    pyplot = None
     if args.timing_plot:
         try:
             from matplotlib import pyplot
@@ -158,7 +159,7 @@ def main():
             rows.append(row)
             writer.writerow(row)
             output.flush()
-    if args.timing_plot:
+    if pyplot is not None and args.timing_plot:
         plot_timings(rows, args.timing_plot, pyplot)
 
 
