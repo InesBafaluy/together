@@ -3,6 +3,8 @@
 From the repository root, run:
     python -m market_design.01_market_thickness > market_thickness.csv
 
+Add --timing-plot execution_time.png to save a runtime chart (requires matplotlib).
+
 For a smaller routing comparison, use --students 16 24 32 --trials 10
 with the same seed and start for both --routing estimated and --routing prim.
 PRIM requires PRIM_API_KEY and an explicit Paris local --start date and time.
@@ -18,6 +20,7 @@ from math import sqrt
 from os import getenv
 from random import Random
 from statistics import mean, stdev
+from time import perf_counter
 
 from model.prim import prim_route
 from simulation.experiments import build_routed_plans, compare_matchers, synthetic_scenario
@@ -76,6 +79,27 @@ def summarize(students, evenings):
     }
 
 
+def plot_timings(rows, path, pyplot):
+    rows = sorted(rows, key=lambda row: row["requests"])
+    requests = [row["requests"] for row in rows]
+    figure, axes = pyplot.subplots(figsize=(8, 4.5), layout="constrained")
+    for column, label in (
+        ("mean_execution_seconds", "Mean"),
+        ("p95_execution_seconds", "95th percentile"),
+    ):
+        axes.plot(requests, [1000 * row[column] for row in rows], marker="o", label=label)
+    axes.set(
+        title=f"Together simulation runtime ({rows[0]['routing']} routing)",
+        xlabel="Requests per simulated evening",
+        ylabel="Execution time per evening (ms)",
+        xticks=requests,
+    )
+    axes.grid(axis="y", alpha=0.25)
+    axes.legend()
+    figure.savefig(path, dpi=180)
+    pyplot.close(figure)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--students", type=int, nargs="+", default=[8, 16, 24, 32])
@@ -83,9 +107,16 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--routing", choices=("estimated", "prim"), default="estimated")
     parser.add_argument("--start", type=datetime.fromisoformat)
+    parser.add_argument("--timing-plot", help="Save a runtime chart to this image path.")
     args = parser.parse_args()
     if args.trials < 1 or min(args.students) < 1:
         parser.error("--trials and all --students values must be positive.")
+
+    if args.timing_plot:
+        try:
+            from matplotlib import pyplot
+        except ImportError:
+            parser.error("--timing-plot requires matplotlib.")
 
     route = None
     if args.routing == "prim":
@@ -101,20 +132,33 @@ def main():
         random.getrandbits(64) for _ in range(args.trials)
     ]
     writer = None
+    rows = []
     for students in args.students:
-        evenings = [run_evening(students, seed, start, route) for seed in seeds]
+        evenings = []
+        durations = []
+        for seed in seeds:
+            started = perf_counter()
+            evening = run_evening(students, seed, start, route)
+            durations.append(perf_counter() - started)
+            evenings.append(evening)
+        p95_index = (95 * len(durations) + 99) // 100 - 1
         row = {
             "routing": args.routing,
             "seed": args.seed,
             "start": start.isoformat(),
             "pickup_radius_m": PICKUP_RADIUS_M,
             **summarize(students, evenings),
+            "mean_execution_seconds": mean(durations),
+            "p95_execution_seconds": sorted(durations)[p95_index],
         }
         if writer is None:
             writer = csv.DictWriter(sys.stdout, fieldnames=list(row))
             writer.writeheader()
+        rows.append(row)
         writer.writerow(row)
         sys.stdout.flush()
+    if args.timing_plot:
+        plot_timings(rows, args.timing_plot, pyplot)
 
 
 if __name__ == "__main__":
