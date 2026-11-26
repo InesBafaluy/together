@@ -20,8 +20,7 @@ also requires comparing the overall value of a proposed trip with travelling
 alone. Fairness concerns who has access to feasible trips and who is assigned
 conditional on having one. Incentive analysis asks whether changing a
 reported preference can improve the outcome when evaluated using the
-student's actual preferences. The experiment below measures thickness. The
-other properties require their own comparisons.
+student's actual preferences. The experiments below examine market thickness and incentives to misreport.
 
 \subsection{Market thickness and participation}
 \label{subsec:market-thickness}
@@ -134,3 +133,131 @@ partners under the simulated departure and origin patterns. This leaves an
 open design question for the next experiment. At a fixed participation
 level, would coordinated departure slots within students' existing
 flexibility create more feasible trips?
+
+\subsection{Strategy-proofness}
+\label{subsec:strategy-proofness}
+
+\paragraph{Why test reports separately from feasibility?}
+Together first maximizes coverage, then uses reported first choices to
+favor pairs who agree on a mode, and finally compares aggregate
+generalized cost. A student might therefore influence the final assignment
+by changing how their options are ranked. They might also remove a feasible
+option by reporting a tighter constraint. We tested these two channels
+by changing one student's report at a time and holding all other reports
+fixed. A single profitable deviation is enough to rule out
+strategy-proofness for the preference model used to evaluate that
+deviation. The frequency of gains tells us how often the tested deviations
+worked in the simulated evenings.
+
+\paragraph{Experimental procedure.}
+The script \verb|market_design/strategy_proofness.py| uses 500 simulated
+evenings with 16 requests each, seed 42, estimated routing and the
+500-metre origin radius. It computes a truthful recommendation once per
+evening. For each student, it changes one field, regenerates the candidate
+options and recomputes the recommendation. First-choice changes are
+available to students who accept both modes. We also test hiding either
+acceptable mode. Hiding taxi clears the reported taxi cap, and hiding
+the first choice clears the first-choice designation. We change the
+reported taxi cap by 2 or 5 euros, the solo pickup-wait limit by 2 or 5
+minutes, and the latest walk start by 5 or 10 minutes. Monetary and
+waiting limits are bounded below by zero. The walk start is bounded by
+the original readiness time and boarding deadline. Reports that become
+identical after applying these bounds are tested once.
+
+\paragraph{Scoring the student's actual outcome.}
+We score both assignments using the same true request. For example,
+reporting a higher taxi budget may produce a proposed fare that the
+student cannot pay. We record such an assignment as infeasible under the
+true report. The same check applies to pickup waiting and the walk-start
+window. Geometry and detour constraints remain fixed across reports.
+For a feasible shared trip, the individual generalized cost in
+euros-equivalent is
+\[
+  C_i = f_i + 0.25(t_i^{\mathrm{ride}}+t_i^{\mathrm{walk}})
+              + 0.50t_i^{\mathrm{wait}},
+\]
+where the fare \(f_i\) is in euros and durations are in minutes. We use
+the estimated model's 30-minute taxi ride and 50-minute public transport
+ride. The solo comparison takes the cheaper of the acceptable estimated
+modes, subject to the true taxi cap. Solo public transport is modeled as
+a 3-euro fare and a 50-minute ride. Solo taxi uses the existing fare
+function from the student's origin and a 30-minute ride. When no solo
+option can be priced within these assumptions, comparisons requiring a
+solo cost are excluded.
+
+For the utility comparison we add a companionship value \(b\) to shared
+trips, so \(U_i=-C_i+b\,\mathbf{1}\{\text{shared trip}\}\). We use
+\(b=0,2,5,10\) euros-equivalent as sensitivity settings. These values
+are scenario assumptions. We also track cheaper recommendations in the
+same mode, for which the companionship term cancels, and gains in access
+to a feasible match, which can be counted without valuing the solo trip.
+The model assigns zero extra utility to the first-choice label itself
+in the numerical comparison. The label still affects which recommendations
+the mechanism produces.
+
+\paragraph{Comparing reporting fields.}
+For each field, we count a student-evening once if at least one tested
+deviation for that field produces a strictly better outcome. Using
+student-evenings as the denominator avoids giving an individual more
+weight for trying several values. The utility-gain denominator includes
+eligible students whose truthful outcome and at least one deviation
+can both be scored. The infeasibility and same-mode gain columns use
+all eligible students. A field's rate depends on its eligible population
+and on the grid of tested reports.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Student-evenings with a profitable deviation at each assumed
+companionship value \(b\). Gain columns use the comparable sample.
+The infeasibility column uses all eligible student-evenings and counts
+those with at least one truly infeasible recommendation.}
+\label{tab:strategy-proofness}
+\begin{tabular}{lrrrrrr}
+\toprule
+& & \multicolumn{4}{c}{Profitable deviation (\%)} & \\
+\cmidrule(lr){3-6}
+Report changed & Comparable & \(b=0\) & \(b=2\) & \(b=5\) & \(b=10\) & Infeasible (\%) \\
+\midrule
+Preferred mode & 5,263 & 3.04 & 2.93 & 2.98 & 3.19 & 0.00 \\
+Hide an acceptable mode & 5,263 & 14.78 & 7.16 & 5.91 & 2.60 & 0.00 \\
+Taxi cap, tighten & 5,513 & 1.54 & 1.54 & 1.54 & 0.93 & 0.00 \\
+Taxi cap, relax & 5,504 & 0.00 & 0.00 & 0.00 & 0.00 & 1.49 \\
+Pickup wait, tighten & 5,925 & 2.36 & 2.31 & 1.84 & 0.56 & 0.00 \\
+Pickup wait, relax & 6,180 & 0.00 & 0.00 & 0.00 & 0.00 & 1.69 \\
+Walk start, tighten & 6,222 & 2.49 & 2.35 & 1.88 & 0.61 & 0.00 \\
+Walk start, relax & 5,655 & 0.00 & 0.00 & 0.00 & 0.00 & 8.79 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At \(b=5\), hiding an acceptable mode produces the highest gain rate
+among the tested reports, 5.91\%, with a median best gain of 2.83 euros
+among students who benefit. Changing the first choice produces a
+gain in 2.98\% of cases, with a median best gain of 5.85 euros. At
+\(b=10\), the order reverses. Hiding a mode becomes less advantageous
+as we place more value on a shared trip, while a first-choice change
+can shift who receives an existing match. This change in ranking makes
+the assumed value of companionship relevant to the comparison across
+fields. Relaxing a limit yielded zero scored gains in this sample, and
+relaxing the walk-start window was the most likely of the tested reports
+to yield a recommendation outside the student's true limits.
+
+A same-mode counterexample isolates the role of the assignment rule.
+In the evening generated with seed \texttt{1220964237380856478},
+student \texttt{S5} truly prefers public transport. Reporting taxi as
+the first choice changes their public transport partner and reduces
+their estimated individual cost from 18.70 to 17.25 euros-equivalent.
+Both outcomes are feasible and shared, so the gain does not depend on
+how we value companionship or estimate the solo journey. We observed
+eight same-mode cost reductions from 5,263 first-choice changes.
+Together's recommendation therefore fails strategy-proofness under
+the tested preference model. The rates in
+Table~\ref{tab:strategy-proofness} quantify this specific set of
+unilateral deviations in synthetic evenings. Joint changes to multiple
+fields, coordinated reports by several students and live routing
+remain outside the experiment.
+
+\begin{verbatim}
+python -m market_design.strategy_proofness > strategy_proofness.csv
+\end{verbatim}
