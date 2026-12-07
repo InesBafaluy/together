@@ -1,4 +1,4 @@
-# Together — Designing a Matching Mechanism for Shared Student Mobility
+# Together : Designing a Matching Mechanism for Shared Student Mobility
 
 Market Design final project (ECO_51057), École Polytechnique, 2026–2027.
 Author: Inés Bafaluy.
