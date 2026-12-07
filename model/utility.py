@@ -14,7 +14,7 @@ def pickup_walk_start(candidate: CandidatePair, request: TripRequest) -> datetim
     return candidate.pickup_walk_starts[candidate.student_ids.index(request.student_id)]
 
 
-# Score a pair by the combined wait from each student's earliest departure.
+# Score a pair by the combined wait from each student's arrival at the meeting point until shared departure.
 def waiting_time_score(
     candidate: CandidatePair, requests_by_student: Mapping[str, TripRequest]
 ) -> int:
